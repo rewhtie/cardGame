@@ -135,6 +135,7 @@ export function cardToCode(spec: CardSpec): string {
   if (spec.unplayable) add('.unplayable()')
   if (spec.mustPlayFirst) add('.mustPlayFirst()')
   if (spec.endTurnLoseHp > 0) add(`.endTurnLoseHp(${spec.endTurnLoseHp})`)
+  if ((spec.drawLoseEnergy ?? 0) > 0) add(`.drawLoseEnergy(${spec.drawLoseEnergy})`)
   if (spec.endTurnReplicate) add('.endTurnReplicate()')
   if (spec.exhaust && spec.target !== 'power') add('.exhaust()')
   if (spec.oneShot) add('.oneShot()')

@@ -146,6 +146,8 @@ export interface CardDef {
   mustPlayFirst?: boolean
   /** 回合结束时若在手牌中，玩家失去这么多生命 */
   endTurnLoseHp?: number
+  /** 抽到这张牌时，玩家失去这么多能量（最低到 0） */
+  drawLoseEnergy?: number
   /** 回合结束时每张在手牌中的此牌，向弃牌堆生成一张自身（本次新生成的不触发） */
   endTurnReplicate?: boolean
   effects: Effect[]
@@ -163,6 +165,8 @@ export interface CardDef {
   xBonus?: number
   /** 进化：这张牌累计打出 plays 次后（战斗胜利时结算）变成 into；只由卡牌自己声明 */
   evolve?: { plays: number; into: string }
+  /** 可成长：只有剑圣职业牌带此标记，其余职业牌、无色牌不计成长 */
+  growth?: boolean
   /** 熟练：没有 evolve 的牌累计打出 MASTER_PLAYS 次后，伤害 +2、格挡 +2（由 resolveCards 按 ~N 进度补上） */
   mastered?: boolean
 }
@@ -282,6 +286,8 @@ export type Pending =
   /** cards 为抽牌堆顶部的牌（自顶向下） */
   | { kind: 'scry'; cards: string[] }
   | { kind: 'discover'; options: string[] }
+  /** 未知芯片：开战三选一无色牌，选中的牌本场战斗免费 */
+  | { kind: 'chip'; options: string[] }
   /** 从弃牌堆挑 count 张放回手牌；cards 为候选牌 id，slots 为它们在弃牌堆里的位置 */
   | { kind: 'retrieve'; count: number; cards: string[]; slots: number[] }
   /** 遗弃徽章：可选 0~1 张刚弃掉的牌放回手牌 */
@@ -327,6 +333,10 @@ export interface EnemyState {
   /** 已切换生命阶段；不会因回血退回 */
   phaseChanged?: boolean
   stunPhaseChanged?: boolean
+  /** 龟缩本能：距上次龟缩累计失去的生命 */
+  shellLost?: number
+  /** 被打入龟缩，下次行动改为龟缩意图（荆棘 + 格挡），不推进原意图 */
+  shellPending?: boolean
   /** 被偷取后的最大生命值；缺省取 def.maxHp */
   maxHpOverride?: number
   statuses: Record<string, number>
@@ -393,6 +403,10 @@ export interface BattleState {
   discovered?: string[]
   /** 杂货店塞进手牌、第一次打出免费的牌实例；打出后恢复原费用 */
   freeOnce?: string[]
+  /** 未知芯片的候选牌（无色奖励池） */
+  chipPool?: string[]
+  /** 未知芯片本场选中的牌：base 为原牌 id（战后可加入牌组），instance 为战斗中的免费实例 */
+  chipCard?: { base: string; instance: string }
   /** 本场由玩家卡牌、自身状态或遗物生成的状态牌累计张数，不含敌方塞牌 */
   playerGeneratedStatuses?: number
   /** 战斗中生成的牌实例计数 */
@@ -454,6 +468,7 @@ export type GameEvent =
   | { type: 'cardEnchantGrew'; cardId: string }
   /** 获得遗物；heal 为获得时回复 / 增加的生命；cards 为被遗物改动的牌（from -> to），用于播放升级 / 附魔动画 */
   | { type: 'relicGained'; id: string; cards?: { from: string; to: string }[]; heal?: number }
+  | { type: 'relicLost'; id: string }
   /** 火堆锻造：升级了的牌，播放与遗物升级相同的摇晃换牌动画 */
   | { type: 'cardsUpgraded'; cards: { from: string; to: string }[] }
   | { type: 'turnStarted'; turn: number }
@@ -497,9 +512,13 @@ export interface BattleConfig {
   /** 持有的遗物 id */
   relics?: string[]
   /** 发现的候选牌 */
+  /** 未知芯片的候选牌 */
+  chipPool?: string[]
   discoverPool?: string[]
   /** 带入战斗的玩家金币 */
   playerGold?: number
   /** 遗物的跨战斗计数，战斗结束后由整局回写 */
   relicState?: Record<string, number>
+  /** 圣痕献祭的能力牌：开战时结算它的效果 */
+  stigmaCard?: string
 }

@@ -8,7 +8,8 @@ import {
   mediumSpikeSlime,
   slimeBoss,
 } from '@/data/enemies'
-import { drainer, monsterPool, statue } from '@/data/enemies'
+import { bullHead, drainer, horseFace, monsterPool, statue } from '@/data/enemies'
+import { currentIntent, intentIndexAt } from './intents'
 import { shiftStatus } from './effects'
 import { calcAttack, statusById } from './statuses'
 import type { BattleState, CardDef, EnemyDef } from './types'
@@ -588,5 +589,35 @@ describe('生命共享', () => {
     const hp0 = after.player.hp
     const r = dispatch(after, { type: 'endTurn' })
     expect(r.state.player.hp).toBe(hp0)
+  })
+})
+
+describe('牛头马面：生命共享门槛', () => {
+  const pair = () => createBattle({ seed: 1, deck: ['strike'], enemies: [bullHead, horseFace], cards }).state
+  it('生命差不足 30 时，马面任何一回合都不会均分', () => {
+    const s = pair()
+    s.enemies[0]!.hp = 85 - 29
+    for (let turns = 0; turns < 6; turns++) {
+      const horse = { ...s.enemies[1]!, turns, intentIndex: intentIndexAt(horseFace, turns) }
+      expect(currentIntent(horse, [s.enemies[0]!, horse])?.type, `第 ${turns} 回合`).not.toBe('shareLife')
+    }
+  })
+  it('生命差达到 30 时优先均分', () => {
+    const s = pair()
+    s.enemies[0]!.hp = 85 - 30
+    expect(currentIntent(s.enemies[1]!, s.enemies)?.type).toBe('shareLife')
+  })
+})
+
+describe('马面第 3 回合', () => {
+  it('自身与牛头各获得 8 点格挡', () => {
+    const s = createBattle({ seed: 1, deck: ['strike'], enemies: [bullHead, horseFace], cards }).state
+    s.enemies[1]!.turns = 2
+    s.enemies[1]!.intentIndex = intentIndexAt(horseFace, 2)
+    s.player.hp = s.player.maxHp = 999
+    const r = dispatch(s, { type: 'endTurn' })
+    const gained = (i: number) => r.events.filter((e) => e.type === 'blockGained' && e.target === 'enemy' && e.enemyIndex === i).reduce((n, e) => n + (e as { amount: number }).amount, 0)
+    expect(gained(0)).toBe(8)
+    expect(gained(1)).toBe(8)
   })
 })

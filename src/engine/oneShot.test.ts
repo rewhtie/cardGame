@@ -8,7 +8,7 @@ import type { BattleState, CardDef, EnemyDef } from './types'
 
 const enemy: EnemyDef = { id: 'dummy', name: 'dummy', maxHp: 100, intents: [{ type: 'attack', damage: 0 }] }
 const shot: CardDef = { id: 'shot', name: 'shot', rarity: 'gold', kind: 'attack', target: 'enemy', cost: 0, text: '', effects: [{ type: 'damage', amount: 7 }], oneShot: true }
-const normal: CardDef = { ...shot, id: 'normal', name: 'normal', oneShot: false }
+const normal: CardDef = { ...shot, id: 'normal', name: 'normal', oneShot: false, growth: true }
 const copier: CardDef = { ...normal, id: 'copier', kind: 'skill', target: 'self', effects: [{ type: 'choose', mode: 'copy', count: 1 }] }
 const choosing: CardDef = { ...copier, id: 'choosing', oneShot: true }
 const generator: CardDef = { ...copier, id: 'generator', effects: [{ type: 'addCard', cardId: 'shot', count: 1, to: 'hand' }] }

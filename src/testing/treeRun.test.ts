@@ -240,7 +240,7 @@ function playRun(seed: string): RunLog {
         break
       }
       case 'eventPick':
-        if (!go({ type: 'eventPickCard', deckIndex: 0 })) go({ type: 'leave' })
+        if (!go({ type: 'eventPickCard', deckIndexes: Array.from({ length: run.event?.pickCount ?? 1 }, (_, k) => k) })) go({ type: 'leave' })
         break
       default:
         if (!go({ type: 'leave' })) go({ type: 'continue' })

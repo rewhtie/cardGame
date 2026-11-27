@@ -38,7 +38,7 @@ describe('直觉', () => {
     expect(s.player.block).toBe(10)
   })
 
-  it('传说背心：存起来的格挡在真正获得时才计数', () => {
+  it('传说臂甲：存起来的格挡在真正获得时才计数', () => {
     let s = withHand(fight(['legendVest']), ['intuition', 'defend'])
     s = play(play(s))
     expect(s.relicState.legendVest ?? 0).toBe(0)

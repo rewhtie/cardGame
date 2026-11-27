@@ -1,4 +1,5 @@
-import { classAllIds, classRewardIds, colorlessAllIds, colorlessRewardIds, starterDeck } from './cards'
+import type { CardDef } from '@/engine/types'
+import { cards, classAllIds, classRewardIds, colorlessAllIds, colorlessRewardIds, starterDeck } from './cards'
 
 export interface CharacterDef {
   id: string
@@ -16,6 +17,8 @@ export interface CharacterDef {
   /** 专属遗物：只会出现在该职业的遗物奖励里 */
   exclusiveRelics?: string[]
   maxHp?: number
+  /** 成长职业：初始牌组借用的其他目录牌（如防御）在本职业对局里也能成长 */
+  growth?: boolean
 }
 
 export const characters: CharacterDef[] = [
@@ -50,6 +53,7 @@ export const characters: CharacterDef[] = [
     allCards: [...new Set(['defend', ...classAllIds.swordSaint!, ...colorlessAllIds])],
     rewardCards: [...classRewardIds.swordSaint!, ...colorlessRewardIds],
     relics: ['swordHeart'],
+    growth: true,
     exclusiveRelics: ['braveBadge', 'bloodBlade', 'frostBlade', 'thunderBlade', 'flameBlade', 'venomBlade2', 'scabbard', 'bladeTomb', 'nothingBetween', 'swordManual', 'metamorphosis'],
   },
   {
@@ -73,3 +77,11 @@ export const SHARED_STARTER_RELIC_IDS = ['swordHeart']
 export const CHARACTER_RELIC_IDS = characters
   .flatMap((c) => [...c.relics, ...(c.exclusiveRelics ?? [])])
   .filter((id) => !SHARED_STARTER_RELIC_IDS.includes(id))
+
+/** 本职业对局用的卡牌定义：成长职业的初始牌组补上可成长标记，其余职业原样返回 */
+export function cardsFor(character: CharacterDef): Record<string, CardDef> {
+  if (!character.growth) return cards
+  const result = { ...cards }
+  for (const id of new Set(character.deck)) result[id] = { ...cards[id]!, growth: true }
+  return result
+}

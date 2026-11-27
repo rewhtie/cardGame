@@ -1,7 +1,7 @@
-import { canEnchantCard, isUpgraded } from '@/engine/enchant'
+import { canEnchantCard, isUpgraded, rawId } from '@/engine/enchant'
 import type { EventDef, EventOption } from '@/engine/event'
 import type { RunState } from '@/engine/run'
-import { eggshell } from './enemies'
+import { darkPillar, eggshell, holyPillar } from './enemies'
 
 const NOT_UPGRADABLE = '没有可升级的牌'
 const NOT_REMOVABLE = '牌组为空'
@@ -131,6 +131,36 @@ export const events: EventDef[] = [
         label: '迅捷：为一张能力牌附魔，打出时额外抽 2 张牌',
         requires: (run) => hasEnchantable(run, 'swift') ? null : '没有可附魔的能力牌',
         outcomes: [{ type: 'enchantCard', enchant: 'swift' }],
+      },
+    ],
+  },
+  {
+    id: 'threefoldRelics',
+    title: '三相圣物',
+    icon: '🗿',
+    text: '残破的神龛里供着三件圣物：一具染血的人偶、一枚扭曲的戒指、一道刻在石上的伤痕。只能带走其中一件。',
+    weight: 10,
+    requires: (run) => ['killingDoll', 'chaosRing', 'stigma'].some((id) => !run.relics.includes(id)),
+    options: [
+      {
+        label: '杀戮人偶：每回合打出的第一张攻击牌重放 1 次，并将其消耗',
+        requires: (run) => (run.relics.includes('killingDoll') ? '已经拥有杀戮人偶' : null),
+        outcomes: [{ type: 'relic', id: 'killingDoll' }],
+      },
+      {
+        label: '混沌之戒：打出技能牌时，将抽牌堆中所有同名牌打出',
+        requires: (run) => (run.relics.includes('chaosRing') ? '已经拥有混沌之戒' : null),
+        outcomes: [{ type: 'relic', id: 'chaosRing' }],
+      },
+      {
+        label: '圣痕：移除牌组中 1 张能力牌，每场战斗开始时获得它的效果',
+        requires: (run) =>
+          run.relics.includes('stigma')
+            ? '已经拥有圣痕'
+            : run.content.deck.some((c) => run.content.cards[rawId(c)]?.kind === 'power')
+              ? null
+              : '牌组中没有能力牌',
+        outcomes: [{ type: 'relic', id: 'stigma' }],
       },
     ],
   },
@@ -350,6 +380,37 @@ export const events: EventDef[] = [
         outcomes: [{ type: 'maxHp', amount: 10 }, { type: 'battle', kind: 'elite', enemies: [eggshell] }],
       },
       { label: '捡走【树枝】', outcomes: [{ type: 'relic', id: 'branch' }] },
+    ],
+  },
+  {
+    id: 'twinPillars',
+    title: '圣暗双柱',
+    icon: '🏛️',
+    text: '两根石柱一明一暗，立在路中央。你刚走近，背包里最后放进去的那件东西就被吸了过去，嵌进了柱子之间。',
+    weight: 0.7,
+    requires: (run) =>
+      (run.stage ?? 1) === 2 &&
+      run.relics.length > 0 &&
+      !(run.relics.includes('holyCarving') && run.relics.includes('darkCarving')),
+    notes: {
+      圣之刻: '带有成长或附魔的攻击牌，造成的伤害 +6',
+      暗之刻: '带有成长或附魔的技能牌，额外重放 1 次',
+      圣柱体: '自带 99 层抗体，几乎免疫一切减益；每失去 40 点生命就龟缩（期间免疫伤害，并获得 5 点荆棘、20 点格挡）；格挡并蓄力后重击，力量每轮 +1',
+      暗柱体: '虚弱开场，之后多段攻击，往抽牌堆塞【暗蚀】（抽到时失去 1 点能量），每轮力量 +1',
+      暗蚀: '无法打出。抽到时失去 1 点能量。虚无',
+    },
+    options: [
+      {
+        label: '失去最右边的一件遗物，与【圣柱体】战斗，胜利后获得【圣之刻】',
+        requires: (run) => (run.relics.includes('holyCarving') ? '已经拥有圣之刻' : null),
+        outcomes: [{ type: 'loseRelic' }, { type: 'battle', kind: 'monster', enemies: [holyPillar], bonus: { relicId: 'holyCarving' } }],
+      },
+      {
+        label: '失去最右边的一件遗物，与【暗柱体】战斗，胜利后获得【暗之刻】',
+        requires: (run) => (run.relics.includes('darkCarving') ? '已经拥有暗之刻' : null),
+        outcomes: [{ type: 'loseRelic' }, { type: 'battle', kind: 'monster', enemies: [darkPillar], bonus: { relicId: 'darkCarving' } }],
+      },
+      { label: '失去最右边的一件遗物，离开', outcomes: [{ type: 'loseRelic' }] },
     ],
   },
   // ---- 诅咒增益卡 ----

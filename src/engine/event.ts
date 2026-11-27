@@ -8,6 +8,8 @@ export type BattleKind = 'monster' | 'elite'
 export interface BattleBonus {
   gold?: number
   relic?: boolean
+  /** 胜利后奖励里追加这件指定遗物（已拥有则不给） */
+  relicId?: string
 }
 
 /** 事件选项的结果原语 */
@@ -18,6 +20,8 @@ export type Outcome =
   | { type: 'removePotion'; id: string }
   | { type: 'maxHp'; amount: number }
   | { type: 'relic'; id?: string }
+  /** 失去遗物栏最右边（最后获得）的一件遗物 */
+  | { type: 'loseRelic' }
   | { type: 'potion'; count: number }
   | { type: 'addCard'; id: string }
   | { type: 'removeCard' }
@@ -57,6 +61,8 @@ export interface EventState {
   pending: Outcome[]
   pick: 'remove' | 'upgrade' | 'enchant' | null
   enchant?: string
+  /** 这次要一起选几张（连续的同类删除 / 升级合并成一次多选）；缺省 1 */
+  pickCount?: number
   /** 已选的选项；null 表示还没选 */
   optionIndex: number | null
 }
@@ -197,6 +203,13 @@ export function resolveOutcomes(
         state = say(r.state, '获得一件遗物')
         break
       }
+      case 'loseRelic': {
+        const id = state.relics[state.relics.length - 1]
+        if (id === undefined) break
+        events.push({ type: 'relicLost', id })
+        state = say({ ...state, relics: state.relics.slice(0, -1) }, '失去了最右边的一件遗物')
+        break
+      }
       case 'potion': {
         const pool = state.content.potionIds ?? []
         const got = sample(pool, Math.min(o.count, pool.length), rng)
@@ -231,16 +244,23 @@ export function resolveOutcomes(
           events,
         }
       case 'removeCard':
-      case 'upgradeCard':
+      case 'upgradeCard': {
         if (!state.event) return { state, events }
+        // 紧跟着的同类结果一起选，例如「删除两张牌」一次选两张
+        let same = 0
+        while (rest[same]?.type === o.type) same++
+        const pick = o.type === 'removeCard' ? 'remove' : 'upgrade'
+        const eligible = state.content.deck.filter((c) => pick === 'remove' || isForgeable(state.content.cards, c)).length
+        const pickCount = Math.max(1, Math.min(same + 1, eligible))
         return {
           state: {
             ...state,
             screen: 'eventPick',
-            event: { ...state.event, pending: rest, pick: o.type === 'removeCard' ? 'remove' : 'upgrade' },
+            event: { ...state.event, pending: rest.slice(same), pick, pickCount },
           },
           events,
         }
+      }
       case 'battle':
         return { state: { ...state, eventBattle: { kind: o.kind, bonus: o.bonus, ...(o.enemies && { enemies: o.enemies }) } }, events }
       case 'chance': {

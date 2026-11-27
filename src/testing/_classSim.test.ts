@@ -1,7 +1,7 @@
 import { it } from 'vitest'
 import { cards, colorlessRewardIds } from '@/data/cards'
-import { characterById, CHARACTER_RELIC_IDS } from '@/data/characters'
-import { encounterList, monsterPool, drainer, slime, slimeBoss, slimeGroup } from '@/data/enemies'
+import { cardsFor, characterById, CHARACTER_RELIC_IDS } from '@/data/characters'
+import { elitePool, encounterList, ghost, monsterPool, drainer, slime, slimeBoss, slimeGroup } from '@/data/enemies'
 import { events as eventDefs } from '@/data/events'
 import { potions, relics } from '@/data/items'
 import { ANCIENT_RELIC_IDS, createRun, dispatchRun, reachableIds, type RunState } from '@/engine/run'
@@ -18,11 +18,12 @@ const raw = (id: string) => id.replace(/[+*~#].*$/, '')
 const newRun = (cid: string, seed: string): RunState => {
   const ch = characterById(cid)
   return createRun({
-    seed, cards, deck: ch.deck, character: ch.id, startRelics: ch.relics,
+    seed, cards: cardsFor(ch), deck: ch.deck, character: ch.id, startRelics: ch.relics,
+    ...(ch.maxHp && { playerMaxHp: ch.maxHp }),
     enemy: slime, enemies: slimeGroup, monsters: monsterPool, encounters: encounterList,
-    boss: slimeBoss, elite: drainer, rewardCards: ch.rewardCards, colorlessCards: colorlessRewardIds,
+    boss: slimeBoss, bosses: [slimeBoss, ghost], elite: drainer, elites: elitePool, rewardCards: ch.rewardCards, colorlessCards: colorlessRewardIds,
     potionIds: Object.keys(potions), events: eventDefs,
-    relicIds: Object.keys(relics).filter((id) => !ANCIENT_RELIC_IDS.includes(id) && !CHARACTER_RELIC_IDS.includes(id)),
+    relicIds: [...Object.keys(relics).filter((id) => !ANCIENT_RELIC_IDS.includes(id) && !CHARACTER_RELIC_IDS.includes(id) && id !== 'branch' && !['killingDoll', 'chaosRing', 'stigma'].includes(id)), ...(ch.exclusiveRelics ?? [])],
   })
 }
 
@@ -178,7 +179,7 @@ function playRun(cid: string, seed: string) {
         } else if (!go({ type: 'continue' })) go({ type: 'leave' })
         break
       }
-      case 'eventPick': if (!go({ type: 'eventPickCard', deckIndex: 0 })) go({ type: 'leave' }); break
+      case 'eventPick': if (!go({ type: 'eventPickCard', deckIndexes: Array.from({ length: run.event?.pickCount ?? 1 }, (_, k) => k) })) go({ type: 'leave' }); break
       default: if (!go({ type: 'leave' })) go({ type: 'continue' })
     }
   }

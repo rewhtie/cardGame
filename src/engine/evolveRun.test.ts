@@ -21,6 +21,7 @@ const evoCard: CardDef = {
   effects: [{ type: 'damage', amount: 6 }],
   text: '造成 6 点伤害',
   evolve: { plays: 10, into: 'evoB' },
+  growth: true,
 }
 const evoTarget: CardDef = { ...evoCard, id: 'evoB', name: '进化后', evolve: undefined }
 const allCards = { ...cards, evoA: evoCard, evoB: evoTarget }

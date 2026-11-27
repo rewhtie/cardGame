@@ -114,7 +114,26 @@ export const relics: Record<string, ItemDef> = {
   doubleSpear: { id: 'doubleSpear', name: '二重长矛', icon: 'relic-double-spear', text: '每场战斗打出的第一张攻击牌重放 2 次，并将其消耗' },
   featherDuster: { id: 'featherDuster', name: '羽毛扫', icon: '🪶', text: 'X 费用的牌，X 额外 +3' },
   vessel: { id: 'vessel', name: '器皿', icon: '🏺', text: '战斗开始时，失去 2 点生命，获得 3 层再生' },
+  // 三相圣物（事件「三相圣物」专属，不进普通遗物池）
+  killingDoll: { id: 'killingDoll', name: '杀戮人偶', icon: 'relic-killing-doll', text: '每回合打出的第一张攻击牌重放 1 次，并将其消耗' },
+  chaosRing: { id: 'chaosRing', name: '混沌之戒', icon: 'relic-chaos-ring', text: '打出技能牌时，将抽牌堆中所有同名牌打出' },
+  stigma: { id: 'stigma', name: '圣痕', icon: 'relic-stigma', text: '获得时，选择牌组中 1 张能力牌移除；每场战斗开始时，获得该能力牌的效果' },
+  signpost: {
+    id: 'signpost',
+    name: '路标',
+    icon: 'relic-signpost',
+    text: '获得时，揭示当前地图上所有 ? 节点的事件，之后失效',
+  },
   multiTool: { id: 'multiTool', name: '万能工具', icon: 'relic-multi-tool', text: '打开宝箱时，额外获得 1 件遗物' },
+  holyCarving: { id: 'holyCarving', name: '圣之刻', icon: '🔆', text: '带有成长或附魔的攻击牌，造成的伤害 +6' },
+  darkCarving: { id: 'darkCarving', name: '暗之刻', icon: '🌑', text: '带有成长或附魔的技能牌，额外重放 1 次' },
+  lubanLock: { id: 'lubanLock', name: '鲁班锁', icon: '🧩', text: '每累计 20 个回合（跨战斗累计），战斗胜利时可选择牌组中的 1 张牌移除' },
+  unknownChip: {
+    id: 'unknownChip',
+    name: '未知芯片',
+    icon: '💾',
+    text: '战斗开始时，从 3 张无色牌中选择 1 张加入手牌，它本场战斗耗能为 0；战斗胜利时，可选择将这张牌加入牌组',
+  },
   // 先古三
   enlightenScroll: {
     id: 'enlightenScroll',
@@ -235,7 +254,7 @@ export const relics: Record<string, ItemDef> = {
   },
   legendVest: {
     id: 'legendVest',
-    name: '传说背心',
+    name: '传说臂甲',
     icon: 'relic-legend-vest',
     text: '敌人受到的一切伤害（攻击、反伤、药水、中毒等）与你获得的格挡合并计数，每满 100 点获得 1 层完美防御（最多 1 层，计数跨战斗累计）',
     lore: '补丁摞着补丁，早看不出原来的颜色。战士总说：打得够狠，就没人能碰到我。',

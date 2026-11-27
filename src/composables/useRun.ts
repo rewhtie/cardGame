@@ -1,7 +1,7 @@
 import { ref, shallowRef, type Ref, type ShallowRef } from 'vue'
 import { enqueueFx, pushFx, resetFx } from './useFx'
-import { cards, colorlessRewardIds } from '@/data/cards'
-import { CHARACTER_RELIC_IDS, characterById } from '@/data/characters'
+import { colorlessRewardIds } from '@/data/cards'
+import { CHARACTER_RELIC_IDS, cardsFor, characterById } from '@/data/characters'
 import {
   drainer,
   elitePool,
@@ -14,7 +14,7 @@ import {
 } from '@/data/enemies'
 import { events as eventDefs } from '@/data/events'
 import { potions, relics } from '@/data/items'
-import { BRANCH_ID } from '@/engine/relics'
+import { BRANCH_ID, EVENT_RELIC_IDS } from '@/engine/relics'
 import {
   ANCIENT_RELIC_IDS,
   createRun,
@@ -47,7 +47,7 @@ const { run, seedInput, savedGame } = runtime
 function content(characterId?: string): Omit<RunConfig, 'seed'> {
   const character = characterById(characterId)
   return {
-    cards,
+    cards: cardsFor(character),
     deck: character.deck,
     character: character.id,
     startRelics: character.relics,
@@ -67,7 +67,9 @@ function content(characterId?: string): Omit<RunConfig, 'seed'> {
     relicIds: [
       ...Object.keys(relics).filter(
         (id) =>
-          !ANCIENT_RELIC_IDS.includes(id) && !CHARACTER_RELIC_IDS.includes(id) && id !== BRANCH_ID,
+          !ANCIENT_RELIC_IDS.includes(id) && !CHARACTER_RELIC_IDS.includes(id) &&
+          id !== BRANCH_ID &&
+          !EVENT_RELIC_IDS.includes(id),
       ),
       ...(character.exclusiveRelics ?? []),
     ],

@@ -243,6 +243,7 @@ export class Card {
   private _unplayable = false
   private _mustPlayFirst = false
   private _endTurnLoseHp = 0
+  private _drawLoseEnergy = 0
   private _endTurnReplicate = false
   private _reward = false
   private _starter = 0
@@ -280,6 +281,7 @@ export class Card {
     if (spec.unplayable) c.unplayable()
     if (spec.mustPlayFirst) c.mustPlayFirst()
     if (spec.endTurnLoseHp > 0) c.endTurnLoseHp(spec.endTurnLoseHp)
+    if ((spec.drawLoseEnergy ?? 0) > 0) c.drawLoseEnergy(spec.drawLoseEnergy!)
     if (spec.endTurnReplicate) c.endTurnReplicate()
     spec.effects.forEach((e) => c.effect(e))
     if (spec.text) c.text(spec.text)
@@ -330,6 +332,7 @@ export class Card {
       unplayable: this._unplayable,
       ...(this._mustPlayFirst && { mustPlayFirst: true }),
       endTurnLoseHp: this._endTurnLoseHp,
+      ...(this._drawLoseEnergy > 0 && { drawLoseEnergy: this._drawLoseEnergy }),
       ...(this._endTurnReplicate && { endTurnReplicate: true }),
       reward: this._reward,
       starter: this._starter,
@@ -392,6 +395,11 @@ export class Card {
   /** 回合结束时若在手牌中，失去 n 点生命 */
   endTurnLoseHp(n: number) {
     this._endTurnLoseHp = n
+    return this
+  }
+  /** 抽到时失去 n 点能量 */
+  drawLoseEnergy(n: number) {
+    this._drawLoseEnergy = n
     return this
   }
   loseHp(amount: number) {
@@ -801,6 +809,7 @@ export class Card {
       ...(this._unplayable && { unplayable: true }),
       ...(this._mustPlayFirst && { mustPlayFirst: true }),
       ...(this._endTurnLoseHp > 0 && { endTurnLoseHp: this._endTurnLoseHp }),
+      ...(this._drawLoseEnergy > 0 && { drawLoseEnergy: this._drawLoseEnergy }),
       ...(this._endTurnReplicate && { endTurnReplicate: true }),
       ...(this._evolve && { evolve: this._evolve }),
       ...(this._freeParasite && { freeIfParasiteTotal: this._freeParasite }),

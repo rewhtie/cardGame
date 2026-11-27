@@ -5,21 +5,28 @@ Vue 3 + TypeScript + Tauri 2 + UnoCSS 的杀戮尖塔类卡牌游戏（最简 de
 ## 开发
 
 ```bash
-pnpm install
+pnpm install                      # 首次：装依赖
 pnpm tauri icon <1024x1024.png>   # 首次：生成 src-tauri/icons
-pnpm tauri dev                    # 桌面窗口运行
-pnpm dev                          # 仅浏览器运行
+pnpm dev                          # 浏览器运行，打开 http://localhost:1420
+pnpm dev:app                      # 桌面窗口运行（Tauri）
 ```
 
 ## 常用脚本
 
-| 命令               | 说明                |
-| ------------------ | ------------------- |
-| `pnpm test`        | Vitest 引擎单元测试 |
-| `pnpm lint`        | ESLint              |
-| `pnpm typecheck`   | vue-tsc 类型检查    |
-| `pnpm format`      | Prettier            |
-| `pnpm tauri build` | 打包桌面应用        |
+| 命令              | 说明                                 |
+| ----------------- | ------------------------------------ |
+| `pnpm dev`        | 浏览器开发（HMR，端口 1420）         |
+| `pnpm dev:app`    | 桌面开发窗口（Tauri dev）            |
+| `pnpm start`      | 同上，`dev:app` 的别名               |
+| `pnpm build`      | Web 打包到 `dist/`（含类型检查）     |
+| `pnpm build:app`  | 桌面安装包（MSI/NSIS 等）            |
+| `pnpm preview`    | 预览 `dist/` 打包结果                |
+| `pnpm check`      | 一次跑类型检查 + lint + 测试         |
+| `pnpm test`       | Vitest 引擎单元测试                  |
+| `pnpm lint`       | ESLint（`pnpm lint:fix` 自动修复）   |
+| `pnpm typecheck`  | vue-tsc 类型检查                     |
+| `pnpm format`     | Prettier 格式化                      |
+| `pnpm tauri ...`  | 直通 Tauri CLI（如 `tauri icon`）    |
 
 ## 结构
 

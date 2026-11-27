@@ -6,14 +6,19 @@
   "packageManager": "pnpm@11.7.0",
   "scripts": {
     "dev": "vite",
+    "dev:app": "tauri dev",
+    "start": "tauri dev",
     "build": "vue-tsc --noEmit && vite build",
+    "build:app": "tauri build",
     "preview": "vite preview",
     "tauri": "tauri",
     "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "check": "pnpm typecheck && pnpm lint && pnpm test",
     "prepare": "husky"
   },
   "dependencies": {

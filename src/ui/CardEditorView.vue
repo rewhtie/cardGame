@@ -470,6 +470,10 @@ function revert(e: Entry) {
               回合结束时失去生命
               <input v-model.number="current.spec.endTurnLoseHp" type="number" min="0" class="ed-ctl ed-mini" />
             </label>
+            <label class="inline">
+              抽到时失去能量
+              <input v-model.number="current.spec.drawLoseEnergy" type="number" min="0" class="ed-ctl ed-mini" />
+            </label>
           </div>
           <p class="ed-note">0 / 空 = 不启用；蓄势会隐含保留；固有、保留会自动写进卡面文字</p>
         </section>

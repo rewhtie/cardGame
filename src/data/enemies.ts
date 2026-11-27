@@ -31,6 +31,8 @@ export const bullHead = get('bull-head')
 export const horseFace = get('horse-face')
 export const seal = get('seal')
 export const lock = get('lock')
+export const holyPillar = get('holy-pillar')
+export const darkPillar = get('dark-pillar')
 
 function rotate<T>(list: T[], by: number): T[] {
   return [...list.slice(by), ...list.slice(0, by)]

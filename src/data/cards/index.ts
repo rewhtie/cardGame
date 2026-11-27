@@ -76,6 +76,7 @@ const pool = new CardPool([
 ])
 
 export const cards: Record<string, CardDef> = pool.defs()
+for (const c of classCards.swordSaint) cards[c.id] = { ...cards[c.id]!, growth: true }
 
 /** 各职业可作为战斗奖励出现的卡牌（不含初始卡）；key 为目录名 */
 export const classRewardIds: Record<string, string[]> = Object.fromEntries(

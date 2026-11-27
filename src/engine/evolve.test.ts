@@ -23,6 +23,7 @@ const strike0: CardDef = {
   effects: [{ type: 'damage', amount: 6 }],
   text: '造成 6 点伤害',
   evolve: { plays: 10, into: 'swordStrike' },
+  growth: true,
 }
 const defend: CardDef = {
   id: 'defend',
@@ -33,6 +34,7 @@ const defend: CardDef = {
   kind: 'skill',
   effects: [{ type: 'block', amount: 5 }],
   text: '获得 5 点格挡',
+  growth: true,
 }
 const cards = { strike0, defend }
 

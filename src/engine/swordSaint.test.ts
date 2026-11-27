@@ -23,7 +23,7 @@ const skill = (id: string, cost: number | 'X'): CardDef => ({
   text: '',
 })
 const swordStrike: CardDef = { ...atk('swordStrike', 1) }
-const evo: CardDef = { ...atk('strike0', 1), evolve: { plays: 10, into: 'strike1' } }
+const evo: CardDef = { ...atk('strike0', 1), evolve: { plays: 10, into: 'strike1' }, growth: true }
 
 const dummy: EnemyDef = {
   id: 'dummy',

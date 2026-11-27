@@ -95,6 +95,7 @@ describe('sfxSlotsForEvent', () => {
       cardTriggered: { type: 'cardTriggered', cardId: 'burn' },
       cardEnchantGrew: { type: 'cardEnchantGrew', cardId: 'strike' },
       relicGained: { type: 'relicGained', id: 'r' },
+      relicLost: { type: 'relicLost', id: 'r' },
       cardsUpgraded: { type: 'cardsUpgraded', cards: [] },
       cardsEnchanted: { type: 'cardsEnchanted', cards: [] },
       cardRemoved: { type: 'cardRemoved', cardId: 'strike' },

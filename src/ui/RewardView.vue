@@ -43,6 +43,18 @@ function describe(r: Reward) {
         title: '升级一张攻击牌',
         text: relics[r.id]?.name ?? '',
       }
+    case 'remove':
+      return {
+        icon: relics[r.id]?.icon ?? '🧩',
+        title: '从牌组移除一张牌',
+        text: relics[r.id]?.name ?? '',
+      }
+    case 'chipCard':
+      return {
+        icon: relics.unknownChip?.icon ?? '💾',
+        title: `将「${cards[r.cardId]?.name ?? r.cardId}」加入牌组`,
+        text: relics.unknownChip?.name ?? '',
+      }
   }
 }
 

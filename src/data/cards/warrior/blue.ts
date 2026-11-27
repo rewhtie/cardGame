@@ -142,4 +142,12 @@ export const warriorBlue: Card[] = [
     .upgrade((u) =>
       u.retain().text('保留\n失去所有格挡。下个回合开始时，额外获得 2 点能量，多抽 2 张牌。'),
     ),
+  Card.blue('preparation', '筹备')
+    .icon('🧬')
+    .cost(1)
+    .targetSelf()
+    .applyStatus('antibody', 2)
+    .exhaust()
+    .reward()
+    .upgrade((u) => u.applyStatus('antibody', 3)),
 ]

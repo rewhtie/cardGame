@@ -98,6 +98,7 @@ export const MASTER_BONUS = 2
 /** 这张牌（已解析的定义）能否熟练：有伤害或格挡、不是诅咒 / 状态、不是进化牌、还没熟练 */
 export const canMaster = (def: CardDef | undefined): boolean =>
   !!def &&
+  !!def.growth &&
   !def.evolve &&
   !def.mastered &&
   def.rarity !== 'curse' &&
@@ -106,12 +107,15 @@ export const canMaster = (def: CardDef | undefined): boolean =>
 
 /** 成长所需打出次数：进化牌取 evolve.plays，可熟练的牌取 MASTER_PLAYS，否则 0（不计数） */
 export const growthPlays = (def: CardDef | undefined): number =>
-  def?.evolve?.plays ?? (canMaster(def) ? MASTER_PLAYS : 0)
+  (def?.growth ? def.evolve?.plays : undefined) ?? (canMaster(def) ? MASTER_PLAYS : 0)
+
+/** 带「成长」标识：还在成长（n/总次数）或成长已满（熟练 MAX）都算，卡面同一个角标 */
+export const hasGrowthMark = (def: CardDef | undefined): boolean => growthPlays(def) > 0 || !!def?.mastered
 
 /** 牌组里的这张牌是否还在成长（进化牌，或尚未熟练的牌） */
 export function canGrow(cards: Readonly<Record<string, CardDef>>, id: string): boolean {
   const base = cards[rawId(id)]
-  return !!base?.evolve || (canMaster(base) && progressOf(id) < MASTER_PLAYS)
+  return (!!base?.evolve && !!base.growth) || (canMaster(base) && progressOf(id) < MASTER_PLAYS)
 }
 
 /**

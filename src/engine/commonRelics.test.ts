@@ -76,7 +76,7 @@ describe('通用遗物 · 战斗', () => {
   })
 })
 
-describe('传说背心', () => {
+describe('传说臂甲', () => {
   const big = (id: string, effects: CardDef['effects']): CardDef => ({ ...atk(id), effects })
   const mk = (effects: CardDef['effects'], relicState?: Record<string, number>) =>
     createBattle({
@@ -102,7 +102,7 @@ describe('传说背心', () => {
   })
 })
 
-describe('传说背心 · 任意伤害都计数', () => {
+describe('传说臂甲 · 任意伤害都计数', () => {
   const idle: EnemyDef = { ...dummy, intents: [{ type: 'idle' }] }
   const start = (enemy: EnemyDef, relicState: Record<string, number>) =>
     createBattle({ seed: 1, deck: Array(10).fill('a'), enemies: [enemy], cards: testCards, relics: ['legendVest'], relicState }).state

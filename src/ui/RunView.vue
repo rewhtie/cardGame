@@ -79,7 +79,17 @@ const showDeck = ref(false)
 /** 非地图界面从状态栏打开的地图预览 */
 const showMap = ref(false)
 const eventDef = computed(() => props.run.content.events?.find((e) => e.id === props.run.event?.id))
+/** 事件选牌张数文字：一张 / 两张 / N 张 */
+const eventPickCountText = computed(() => {
+  const n = props.run.event?.pickCount ?? 1
+  return n === 1 ? '一张' : n === 2 ? '两张' : `${n} 张`
+})
 const deckCards = computed(() => resolveCards(cards, props.run.content.deck))
+const stigmaText = computed(() => {
+  const id = props.run.stigmaCard
+  const card = id ? resolveCards(props.run.content.cards, [id])[id] : undefined
+  return card ? `【${card.name}】${card.text.replace(/\n/g, ' ')}` : undefined
+})
 const showHud = computed(() => props.run.screen !== 'victory' && props.run.screen !== 'defeat')
 
 const removeFx = ref<{ key: number; card: CardDef; delay: number; index: number; total: number }[]>([])
@@ -203,14 +213,14 @@ watch(fxBatch, (b) => {
     />
     <CardPickView
       v-else-if="run.screen === 'eventPick' && run.event?.pick"
-      :title="run.event.pick === 'enchant' ? `附魔「${ENCHANTS[run.event.enchant ?? '']?.name ?? ''}」` : run.event.pick === 'remove' ? '删除一张牌' : '升级一张牌'"
-      :hint="run.event.pick === 'enchant' ? '选择一张符合条件的牌附魔' : run.event.pick === 'remove' ? '选择一张牌从牌组中永久删除' : '选择一张牌升级'"
+      :title="run.event.pick === 'enchant' ? `附魔「${ENCHANTS[run.event.enchant ?? '']?.name ?? ''}」` : `${run.event.pick === 'remove' ? '删除' : '升级'}${eventPickCountText}牌`"
+      :hint="run.event.pick === 'enchant' ? '选择一张符合条件的牌附魔' : run.event.pick === 'remove' ? `选择${eventPickCountText}牌从牌组中永久删除` : `选择${eventPickCountText}牌升级`"
       :deck="run.content.deck"
       :cards="cards"
-      :count="1"
+      :count="run.event.pickCount ?? 1"
       :eligible="(id: string) => run.event?.pick === 'enchant' ? canEnchantCard(run.content.cards, id, run.event.enchant ?? '') : run.event?.pick === 'remove' || isForgeable(run.content.cards, id)"
       @confirm="
-        (deckIndexes) => emit('send', { type: 'eventPickCard', deckIndex: deckIndexes[0] ?? -1 })
+        (deckIndexes) => emit('send', { type: 'eventPickCard', deckIndexes })
       "
     />
     <EventView
@@ -277,6 +287,7 @@ watch(fxBatch, (b) => {
       v-else
       :victory="run.screen === 'victory'"
       :seed="run.seed"
+      :stigma="stigmaText"
       :progress="progress"
       @retry="emit('retry')"
       @menu="emit('menu')"

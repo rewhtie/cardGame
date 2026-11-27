@@ -169,7 +169,7 @@ export const warriorGold: Card[] = [
     .block(30)
     .overdraft(30)
     .reward()
-    .upgrade((u) => u.damage(30).blockFromDamage().penalty('strength', -30)),
+    .upgrade((u) => u.damage(30).blockFromDamage().overdraft(30)),
   Card.gold('bloodlust', '狂骨')
     .icon('🧛')
     .cost(1)
@@ -229,4 +229,11 @@ export const warriorGold: Card[] = [
     .sapStrength(3)
     .reward()
     .upgrade((u) => u.damage(26).sapStrength(6)),
+  Card.gold('ferocious', '凶狠好斗')
+    .icon('😤')
+    .cost(2)
+    .power()
+    .applyStatus('ferocious', 1)
+    .reward()
+    .upgrade((u) => u.cost(1).applyStatus('ferocious', 1)),
 ]

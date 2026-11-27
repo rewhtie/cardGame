@@ -42,6 +42,8 @@ export interface CardSpec {
   unplayable: boolean
   mustPlayFirst?: boolean
   endTurnLoseHp: number
+  /** 抽到时失去能量；缺省 0 */
+  drawLoseEnergy?: number
   endTurnReplicate?: boolean
   reward: boolean
   starter: number

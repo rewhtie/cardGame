@@ -1,5 +1,5 @@
 import { addCardsToDiscard, addStatus, applyBlock, applyDamage, countWounds, drawCards, heal, isAlive, loseHp, spawnCardInstance, WOUND } from './effects'
-import { isForgeable, isUpgraded, rawId, resolveCards, upgradedId, withEnchant } from './enchant'
+import { enchantOf, hasGrowthMark, isForgeable, isUpgraded, rawId, resolveCards, upgradedId, withEnchant } from './enchant'
 import { canEnchant } from './enchants'
 import { nextRandom } from './rng'
 import { sample, type Rng } from './seed'
@@ -32,6 +32,8 @@ type HookExtra<K extends keyof BattleHooks> =
 export interface AcquireResult {
   run: RunState
   cards?: { from: string; to: string }[]
+  /** 从牌组里移除的牌（播放删牌动画） */
+  removed?: string[]
   heal?: number
 }
 
@@ -42,6 +44,9 @@ export interface PickSpec {
   count: number
   eligible(cardId: string, cards: Readonly<Record<string, CardDef>>): boolean
   apply(cardId: string): string
+  /** 选中的牌从牌组移除（apply 不再使用），之后交给 afterRemove 记下 */
+  remove?: boolean
+  afterRemove?(run: RunState, removed: string[]): RunState
 }
 
 export interface RelicRule extends Partial<BattleHooks> {
@@ -133,6 +138,15 @@ function upgradeAnyCards(count: number): NonNullable<RelicRule['onAcquire']> {
 }
 
 
+/** 三相圣物事件专属：攻击 / 技能 / 能力各一件，不进普通遗物池 */
+export const EVENT_RELIC_IDS = ['killingDoll', 'chaosRing', 'stigma']
+
+/** 路标：relicState.signpost = 1 表示已经揭示过一次 ? 事件 */
+export const SIGNPOST_ID = 'signpost'
+
+/** 圣痕：被献祭的能力牌 id 存在 RunState.stigmaCard，开战时传进战斗 */
+export const STIGMA_ID = 'stigma'
+
 /** 树枝：relicState.branch 未用 → 第一次休息时发动后用完置灰 */
 export const BRANCH_ID = 'branch'
 export const BRANCH_SPENT = 2
@@ -163,6 +177,19 @@ export function relicNeedsPick(run: RunState, id: string): boolean {
   return !!spec && pickCount(run, spec) > 0
 }
 
+/** 鲁班锁：回合数跨战斗累计（可溢出），≥ LUBAN_TURNS 时战斗胜利可移除 1 张牌，移除后扣 LUBAN_TURNS */
+export const LUBAN_ID = 'lubanLock'
+export const LUBAN_TURNS = 20
+/** 未知芯片：开战从 CHIP_CHOICES 张无色牌里选 1 张，本场免费，战后可加入牌组 */
+export const CHIP_ID = 'unknownChip'
+const CHIP_CHOICES = 3
+
+/** 圣之刻 / 暗之刻：带成长标识（含熟练）或带附魔的牌 */
+export const isCarved = (card: CardDef) => hasGrowthMark(card) || !!enchantOf(card.id)
+export const HOLY_CARVING_ID = 'holyCarving'
+export const DARK_CARVING_ID = 'darkCarving'
+const HOLY_CARVING_DAMAGE = 6
+
 /** 选牌界面用的规则 */
 /** 武器库：战斗胜利后的奖励选牌（升级 1 张攻击牌）；不是获得遗物时的选牌，单独登记 */
 export const REWARD_PICKS: Readonly<Record<string, PickSpec>> = {
@@ -171,6 +198,17 @@ export const REWARD_PICKS: Readonly<Record<string, PickSpec>> = {
     count: 1,
     eligible: (c, cards) => isForgeable(cards, c) && cards[rawId(c)]?.kind === 'attack',
     apply: upgradedId,
+  },
+  [LUBAN_ID]: {
+    hint: '选择 1 张牌从牌组移除',
+    count: 1,
+    eligible: () => true,
+    apply: (c) => c,
+    remove: true,
+    afterRemove: (run) => ({
+      ...run,
+      relicState: { ...run.relicState, [LUBAN_ID]: Math.max(0, (run.relicState?.[LUBAN_ID] ?? 0) - LUBAN_TURNS) },
+    }),
   },
 }
 
@@ -207,6 +245,11 @@ export function resolveRelicPick(
 /** 把选中的牌（牌组下标）按 spec 变换 */
 function applyPick(run: RunState, spec: PickSpec, indices: number[]): AcquireResult {
   const picked = new Set(indices)
+  if (spec.remove) {
+    const removed = indices.map((i) => run.content.deck[i]!)
+    const next = { ...run, content: { ...run.content, deck: run.content.deck.filter((_, i) => !picked.has(i)) } }
+    return { run: spec.afterRemove?.(next, removed) ?? next, removed }
+  }
   const cards: { from: string; to: string }[] = []
   const deck = run.content.deck.map((c, i) => {
     if (!picked.has(i)) return c
@@ -231,6 +274,15 @@ function pickRelic(spec: PickSpec): RelicRule {
  * 同一遗物持有多个时，战斗钩子只触发一次。
  */
 export const RELIC_RULES: Readonly<Record<string, RelicRule>> = {
+  // 圣痕：献祭一张能力牌，每场战斗开始时结算它的效果（具体结算在 createBattle）
+  [STIGMA_ID]: pickRelic({
+    hint: '选择 1 张能力牌移出牌组，圣痕将获得它的效果',
+    count: 1,
+    eligible: (c, cards) => cards[rawId(c)]?.kind === 'power',
+    apply: (c) => c,
+    remove: true,
+    afterRemove: (run, [card]) => (card ? { ...run, stigmaCard: card } : run),
+  }),
   spiritJade: {
     onCardExhausted: (s, events) => {
       s.enemies.forEach((e, i) => {
@@ -500,7 +552,9 @@ export const RELIC_RULES: Readonly<Record<string, RelicRule>> = {
       const raw = rawId(card.id)
       if (!isForgeable(s.cards, raw)) return
       const up = resolveCards(s.cards, [upgradedId(card.id)])[upgradedId(card.id)]
-      if (up) s.cards = { ...s.cards, [card.id]: { ...up, id: card.id } }
+      // 未知芯片的免费牌升级后仍然免费
+      const keepFree = s.chipCard?.instance === card.id && cur.cost === 0
+      if (up) s.cards = { ...s.cards, [card.id]: { ...up, id: card.id, ...(keepFree && { cost: 0 }) } }
     },
   },
   // 杂货店：回合开始时从奖励卡池随机 1 张加入手牌，第一次打出费用为 0（恢复见 battle.ts 的 freeOnce）
@@ -579,6 +633,12 @@ export const RELIC_RULES: Readonly<Record<string, RelicRule>> = {
   // 幸运护符：问号节点不会抽到含战斗的事件（见 event.ts 的 pickEvent）
   luckyCharm: {},
   multiTool: {},
+  // 路标：揭示一次 ? 节点的事件后置灰（见 run.ts 的 revealEvents）
+  [SIGNPOST_ID]: { spent: (st) => !!st[SIGNPOST_ID] },
+  // 杀戮人偶：每回合第一张攻击牌重放 1 次并消耗（结算在 battle.ts 的 relicReplays；标记每回合开始清掉）
+  killingDoll: { onTurnStart: (s) => resetFlag(s, 'killingDoll') },
+  // 混沌之戒：打出技能牌时，抽牌堆里同名的牌全部自动打出（结算在 battle.ts 的 playSameName）
+  chaosRing: {},
   // 二重长矛：每场战斗打出的第一张攻击牌重放 2 次并消耗（结算在 battle.ts 的 playCard；relicState 标记本场已用）
   doubleSpear: {
     onBattleStart: (s) => {
@@ -637,6 +697,36 @@ export const RELIC_RULES: Readonly<Record<string, RelicRule>> = {
   },
   // 计数与结算在 effects.ts 的 applyDamage / applyBlock 里（需要拿到实际伤害与格挡数值）
   legendVest: { showCounter: true },
+  // 鲁班锁：每回合开始计数 +1，不设上限可溢出积攒；计数 ≥ 20 时战斗胜利奖励多一项移除牌（见 run.ts 的 continueRun），移除后扣 20
+  [LUBAN_ID]: {
+    showCounter: true,
+    onTurnStart: (s) => {
+      s.relicState = { ...s.relicState, [LUBAN_ID]: getState(s, LUBAN_ID) + 1 }
+    },
+  },
+  // 未知芯片：开战从无色牌中 3 选 1，选中的牌本场费用为 0 并加入手牌（结算在 battle.ts 的 resolvePending）；
+  // 战斗胜利时奖励多一项把这张牌加入牌组（见 run.ts 的 continueRun）
+  [CHIP_ID]: {
+    onBattleStart: (s) => {
+      const pool = (s.chipPool ?? []).filter((id) => s.cards[id])
+      const options: string[] = []
+      while (options.length < CHIP_CHOICES && pool.length > 0) {
+        const r = nextRandom(s.rngState)
+        s.rngState = r[1]
+        options.push(pool.splice(Math.floor(r[0] * pool.length), 1)[0]!)
+      }
+      if (options.length > 0) s.pending = { kind: 'chip', options }
+    },
+  },
+  // 圣之刻：带成长 / 附魔的攻击牌，每段伤害基数 +6（力量等加成算在后面；卡面预览同步显示）
+  [HOLY_CARVING_ID]: {
+    modifyEffect: (_s, card, effect) =>
+      card.kind === 'attack' && effect.type === 'damage' && isCarved(card)
+        ? { ...effect, amount: effect.amount + HOLY_CARVING_DAMAGE }
+        : effect,
+  },
+  // 暗之刻：带成长 / 附魔的技能牌额外重放 1 次（结算在 battle.ts 的 takeDoubleSpear）
+  [DARK_CARVING_ID]: {},
   // 树枝：第一次休息时最大生命提升后用完（见 run.ts 的 rest）；不进奖池
   branch: { spent: (st) => st[BRANCH_ID] === BRANCH_SPENT },
   trainingGuide: pickRelic({

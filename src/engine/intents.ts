@@ -39,12 +39,19 @@ export function regroupRatio(enemy: EnemyState, enemies: readonly EnemyState[]):
   return Math.min(1, Math.round((rule.hpRatio + living * (rule.perClone ?? 0)) * 100) / 100)
 }
 
+/** 龟缩意图：获得的荆棘与格挡 */
+export const SHELL_THORNS = 5
+export const SHELL_BLOCK = 20
+
 export function currentIntent(enemy: EnemyState, enemies: readonly EnemyState[] = []): Intent | undefined {
   if (enemy.pendingExplosion) return { type: 'explode', damage: enemy.pendingExplosion.damage }
   const ratio = enemy.hp > 0 ? regroupRatio(enemy, enemies) : undefined
   if (ratio !== undefined) return { type: 'regroup', ratio }
   if (enemy.hp > 0 && revivalTarget(enemy, enemies)) return { type: 'revive' }
   if (priorityLifeShare(enemy, enemies)) return { type: 'shareLife' }
+  // 被打入龟缩：这次行动改为缩壳（荆棘 + 格挡），原意图顺延
+  if (enemy.hp > 0 && enemy.shellPending)
+    return { type: 'defend', block: SHELL_BLOCK, also: [{ type: 'buff', status: 'thorns', stacks: SHELL_THORNS }] }
   const intent = enemy.def.intents[enemy.intentIndex]
   if (!intent) return undefined
   const extra = [

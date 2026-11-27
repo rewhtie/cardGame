@@ -406,6 +406,37 @@
       }
     },
     {
+      "id": "holy-pillar",
+      "name": "圣柱体",
+      "icon": "🔆",
+      "role": "other",
+      "nativeStage": 2,
+      "maxHp": 220,
+      "startStatuses": { "antibody": 99, "shellInstinct": 40 },
+      "intents": [
+        { "type": "defend", "block": 12, "also": [{ "type": "buff", "status": "strength", "stacks": 1 }] },
+        { "type": "attack", "damage": 7, "hits": 2 },
+        { "type": "idle" },
+        { "type": "attack", "damage": 20 }
+      ]
+    },
+    {
+      "id": "dark-pillar",
+      "name": "暗柱体",
+      "icon": "🌑",
+      "role": "other",
+      "nativeStage": 2,
+      "maxHp": 200,
+      "loopFrom": 1,
+      "intents": [
+        { "type": "debuff", "status": "weak", "stacks": 1 },
+        { "type": "attack", "damage": 5, "hits": 3 },
+        { "type": "addCards", "cardId": "darkErosion", "count": 2, "to": "draw" },
+        { "type": "attack", "damage": 4, "hits": 4 },
+        { "type": "buff", "status": "strength", "stacks": 1 }
+      ]
+    },
+    {
       "id": "drainer",
       "name": "汲取者",
       "icon": "🧛",
@@ -767,7 +798,7 @@
       "intents": [
         { "type": "debuff", "status": "frail", "stacks": 2, "also": [{ "type": "debuff", "status": "vulnerable", "stacks": 2 }] },
         { "type": "heal", "amount": 10, "target": "allAllies" },
-        { "type": "shareLife" }
+        { "type": "defend", "block": 8, "target": "allAllies" }
       ]
     },
     {

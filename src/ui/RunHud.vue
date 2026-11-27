@@ -23,6 +23,8 @@ const props = defineProps<{
   inBattle?: boolean
   /** 存活的敌人数：只剩一只时，单击投掷类药水即可直接打出 */
   livingEnemies?: number
+  /** 圣痕献祭的能力牌说明，附在圣痕的提示里 */
+  stigma?: string
   /** 这一局的种子；传入则显示在右上角 */
   seed?: string
 }>()
@@ -307,7 +309,7 @@ const hintOf = (id: string | undefined) => {
           v-if="relicDefs[id]"
           :icon="relicDefs[id]!.icon"
           :name="relicDefs[id]!.name"
-          :text="relicDefs[id]!.text"
+          :text="id === 'stigma' && stigma ? `${relicDefs[id]!.text}（当前：${stigma}）` : relicDefs[id]!.text"
           :lore="relicDefs[id]!.lore"
           tag="遗物"
           align="left"

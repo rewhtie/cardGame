@@ -223,6 +223,28 @@ export function beginExplosion(s: BattleState, enemyIndex: number, damage: numbe
 
 export const isCombatRemaining = (e: EnemyState) => isAlive(e) || !!e.pendingExplosion
 
+/**
+ * 龟缩本能：敌人这次将要失去 lost 点生命，返回实际失去的量。
+ * 龟缩中一律为 0；累计到阈值时只扣到阈值为止，随即进入龟缩、下次行动改为龟缩意图
+ */
+export function shellAbsorb(s: BattleState, enemyIndex: number, lost: number, events: GameEvent[]): number {
+  const e = s.enemies[enemyIndex]
+  if (!e || lost <= 0) return lost
+  if ((e.statuses.shelled ?? 0) > 0) return 0
+  const every = e.statuses.shellInstinct ?? 0
+  if (every <= 0) return lost
+  const taken = Math.min(lost, Math.max(0, every - (e.shellLost ?? 0)))
+  e.shellLost = (e.shellLost ?? 0) + taken
+  // 恰好打死时不再龟缩
+  if (e.shellLost >= every && e.hp - taken > 0) {
+    e.shellLost = 0
+    e.shellPending = true
+    events.push({ type: 'statusTriggered', target: 'enemy', status: 'shellInstinct', enemyIndex })
+    addStatus(s, 'enemy', enemyIndex, 'shelled', 1, events)
+  }
+  return taken
+}
+
 export function onEnemyDeath(s: BattleState, enemyIndex: number, events: GameEvent[], exploded = false) {
   const e = s.enemies[enemyIndex]
   if (!e || e.deathHandled || e.pendingExplosion) return
@@ -335,10 +357,13 @@ export function applyDamage(
         : undefined
   const blade = from ? attackMods(from, t.block, t.statuses) : { mods: [], pierce: false }
   amount = calcAttack(amount, attacker, t.statuses, blade.mods)
+  // 龟缩：不会受到任何伤害（格挡也不消耗），荆棘照常反伤
+  if (target === 'enemy' && (t.statuses.shelled ?? 0) > 0) amount = 0
   const hurt = target === 'player' && amount > 0
   const blocked = blade.pierce ? 0 : Math.min(t.block, amount)
   t.block -= blocked
-  const hpLost = Math.min(t.hp, capHpLoss(t.statuses, amount - blocked))
+  let hpLost = Math.min(t.hp, capHpLoss(t.statuses, amount - blocked))
+  if (target === 'enemy') hpLost = shellAbsorb(s, enemyIndex, hpLost, events)
   t.hp -= hpLost
   // 以牙还牙：敌方回合受到的每次攻击，按层数 × 100% 把伤害反弹给攻击者，不消耗层数
   let titBack = 0
@@ -362,6 +387,11 @@ export function applyDamage(
   }
   if (target === 'player' && hpLost > 0) {
     addCardsToDiscard(s, WOUND, t.statuses.oldWounds ?? 0, events, target)
+    // 凶狠好斗：虚血只记最后一次受到的伤害（覆盖旧值，不累加）
+    if ((t.statuses.ferocious ?? 0) > 0) {
+      t.statuses.phantomHp = hpLost
+      events.push({ type: 'statusApplied', target, status: 'phantomHp', stacks: hpLost })
+    }
   }
   if (hurt && (t.statuses.woundSpawn ?? 0) > 0) {
     // 伤口滋生：每次受伤往抽牌堆随机位置塞 N 张伤口
@@ -428,6 +458,22 @@ export function applyDamage(
   }
 }
 
+/**
+ * 虚血：有虚血时第一张打中敌人的牌（手动打出或天命等自动打出）结算完后兑现——
+ * 按这张牌让敌人实际失去的生命恢复，至多虚血值；全被格挡也照样失去虚血。重放的第二次此时已没有虚血
+ * cardEvents：这张牌结算期间产生的事件
+ */
+export function cashPhantomHp(s: BattleState, cardEvents: GameEvent[], events: GameEvent[]) {
+  const phantom = s.player.statuses.phantomHp ?? 0
+  if (phantom <= 0 || s.player.hp <= 0) return
+  const hits = cardEvents.filter((ev) => ev.type === 'damageDealt' && ev.target === 'enemy')
+  if (hits.length === 0) return
+  const dealt = hits.reduce((n, ev) => n + (ev.type === 'damageDealt' ? ev.amount : 0), 0)
+  delete s.player.statuses.phantomHp
+  events.push({ type: 'statusRemoved', target: 'player', status: 'phantomHp' })
+  if (dealt > 0) heal(s, 'player', 0, Math.min(phantom, dealt), events)
+}
+
 export function applyBlock(
   s: BattleState,
   target: Side,
@@ -439,7 +485,7 @@ export function applyBlock(
 ) {
   const t = target === 'player' ? s.player : s.enemies[enemyIndex]
   if (!t || (target === 'enemy' && s.enemies[enemyIndex]?.pendingExplosion)) return
-  // 直觉：本回合卡牌获得的格挡不生效，存起来下回合开始再给（传说背心等到真正获得时才计数）
+  // 直觉：本回合卡牌获得的格挡不生效，存起来下回合开始再给（传说臂甲等到真正获得时才计数）
   if (fromCard && target === 'player' && (s.player.statuses.intuition ?? 0) > 0) {
     addStatus(s, 'player', 0, 'intuitionStore', amount, events)
     return
@@ -456,7 +502,7 @@ export function applyBlock(
 
 export const LEGEND_VEST_EVERY = 100
 
-/** 传说背心：敌人受到的一切伤害（攻击、反伤、药水、中毒等，含被格挡吸收的部分）与玩家获得的格挡共用一个计数，每满 100 点得 1 层完美防御 */
+/** 传说臂甲：敌人受到的一切伤害（攻击、反伤、药水、中毒等，含被格挡吸收的部分）与玩家获得的格挡共用一个计数，每满 100 点得 1 层完美防御 */
 function legendVestAdd(s: BattleState, amount: number, events: GameEvent[]) {
   if (amount <= 0 || !s.relics.includes('legendVest')) return
   const total = (s.relicState.legendVest ?? 0) + amount
@@ -478,6 +524,12 @@ export function addStatus(
   if (!statusById[id]) throw new Error(`未知状态：${id}`)
   const owner = side === 'player' ? s.player : s.enemies[enemyIndex]
   if (!owner || (side === 'enemy' && s.enemies[enemyIndex]?.pendingExplosion)) return
+  // 抗体：任何来源的减益整次抵消，消耗 1 层抗体
+  if (statusById[id]!.kind === 'debuff' && (owner.statuses.antibody ?? 0) > 0) {
+    events.push({ type: 'statusTriggered', target: side, status: 'antibody', ...(side === 'enemy' ? { enemyIndex } : {}) })
+    shiftStatus(s, side, enemyIndex, 'antibody', -1, events)
+    return
+  }
   // 营养：敌人获得的寄生种子层数 ×1.5（向下取整）
   if (id === 'parasite' && (owner.statuses.nutrient ?? 0) > 0) stacks = Math.floor(stacks * 1.5)
   const before = owner.statuses[id] ?? 0
@@ -545,6 +597,13 @@ function stunOnCleared(s: BattleState, side: Side, enemyIndex: number, cleared: 
 
 /** 临时状态在 statuses 里的记账键：值 = 本回合临时加的层数，玩家回合结束时扣回去 */
 export const TEMP_PREFIX = 'temp:'
+
+/** 透支：先挂上恢复记账，记账真的挂上了（没被抗体抵消）才扣力量 / 敏捷，免得扣了回不来 */
+function overdraw(s: BattleState, stat: string, record: string, n: number, events: GameEvent[]) {
+  const before = s.player.statuses[record] ?? 0
+  addStatus(s, 'player', 0, record, n, events)
+  if ((s.player.statuses[record] ?? 0) > before) shiftStatus(s, 'player', 0, stat, -n, events)
+}
 
 /** 获得「回合结束失去」的临时层数：状态本身照常叠加，另记一笔供回合结束扣除 */
 export function addTempStatus(
@@ -700,7 +759,8 @@ export function loseHp(
 ) {
   const t = side === 'player' ? s.player : s.enemies[enemyIndex]
   if (!t || (side === 'enemy' && s.enemies[enemyIndex]?.pendingExplosion)) return
-  const lost = Math.min(t.hp, amount)
+  let lost = Math.min(t.hp, amount)
+  if (side === 'enemy') lost = shellAbsorb(s, enemyIndex, lost, events)
   t.hp -= lost
   if (side === 'enemy' && lost > 0) changeEnemyPhase(s, enemyIndex, events)
   events.push({
@@ -921,6 +981,11 @@ export function drawCards(s: BattleState, count: number, events: GameEvent[]) {
     const cardId = s.drawPile.shift() as string
     s.hand.push(cardId)
     events.push({ type: 'cardDrawn', cardId })
+    const lose = s.cards[cardId]?.drawLoseEnergy
+    if (lose) {
+      events.push({ type: 'cardTriggered', cardId })
+      s.player.energy = Math.max(0, s.player.energy - lose)
+    }
   }
 }
 
@@ -1121,8 +1186,7 @@ export function resolveEffect(
       if ((s.lastDamage ?? 0) > 0) applyBlock(s, 'player', s.lastDamage!, events, 0, true)
       break
     case 'overdraft':
-      shiftStatus(s, 'player', 0, 'strength', -effect.amount, events)
-      addStatus(s, 'player', 0, 'overdraft', effect.amount, events)
+      overdraw(s, 'strength', 'overdraft', effect.amount, events)
       break
     case 'meltBlock': {
       const e = s.enemies[enemyIndex]
@@ -1246,17 +1310,7 @@ export function resolveEffect(
       if (n <= 0) break
       if (effect.stat === 'energy') addStatus(s, 'player', 0, 'energyDown', n, events)
       else if (effect.stat === 'draw') addStatus(s, 'player', 0, 'drawDown', n, events)
-      else {
-        shiftStatus(s, 'player', 0, effect.stat, -n, events)
-        addStatus(
-          s,
-          'player',
-          0,
-          effect.stat === 'strength' ? 'overdraft' : 'overdraftDex',
-          n,
-          events,
-        )
-      }
+      else overdraw(s, effect.stat, effect.stat === 'strength' ? 'overdraft' : 'overdraftDex', n, events)
       break
     }
     case 'addWound':

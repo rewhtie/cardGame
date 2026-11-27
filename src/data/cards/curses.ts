@@ -4,6 +4,13 @@ import { Card } from './card'
 export const curseCards: Card[] = [
   Card.status('wound', '伤口').icon('🩹').cost(0).unplayable().text('无法打出'),
   Card.status('stun', '晕眩').icon('💫').cost(0).unplayable().ethereal().text('无法打出。虚无（回合结束时若在手牌中，消耗）'),
+  Card.status('darkErosion', '暗蚀')
+    .icon('🌑')
+    .cost(0)
+    .unplayable()
+    .ethereal()
+    .drawLoseEnergy(1)
+    .text('无法打出。抽到时，失去 1 点能量。虚无（回合结束时若在手牌中，消耗）'),
   Card.status('slimed', '粘液').icon('🟢').cost(1).exhaust().text('消耗'),
   Card.status('debris', '碎屑').icon('🪨').cost(1).exhaust().text('消耗'),
   Card.curse('possession', '附灵')

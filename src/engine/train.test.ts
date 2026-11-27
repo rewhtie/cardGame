@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { cards } from '@/data/cards'
+import { cardsFor, characterById } from '@/data/characters'
 import { slime } from '@/data/enemies'
 import { createRun, dispatchRun, maxPotions, type RunState } from './run'
 import { fromSave, toSave } from './save'
+
+const cards = cardsFor(characterById('swordSaint'))
 
 const rest = (character: string, deck: string[], extra: Partial<RunState> = {}): RunState => {
   const run = createRun({ seed: 'T', cards, deck, enemy: slime, potionIds: ['p1', 'p2', 'p3'] })
@@ -17,6 +19,11 @@ describe('剑圣火堆：训练', () => {
     const s = use(rest('swordSaint', deck.slice(0, 2).concat('defend', 'wound'))).state
     expect(s.screen).toBe('map')
     expect(s.content.deck).toEqual(['swordStrike0~1', 'swordStrike0~6', 'defend~1', 'wound'])
+  })
+
+  it('成长只属于剑圣：无色牌、其他职业的牌不计成长', () => {
+    const s = use(rest('swordSaint', ['swordStrike0', 'strike', 'chainStrike'])).state
+    expect(s.content.deck).toEqual(['swordStrike0~1', 'strike', 'chainStrike'])
   })
 
   it('进度达标立即进化并发事件', () => {

@@ -18,6 +18,9 @@ import {
   BRANCH_ID,
   BRANCH_MAX_HP,
   BRANCH_SPENT,
+  CHIP_ID,
+  LUBAN_ID,
+  LUBAN_TURNS,
   RELIC_RULES,
   cardOnAdd,
   relicNeedsPick,
@@ -26,6 +29,7 @@ import {
   rewardPickAvailable,
   SCROLL_ID,
   SCROLL_REWARDS,
+  SIGNPOST_ID,
 } from './relics'
 import { createRng, deriveSeed, sample } from './seed'
 import { stageEnemy, stageSeed } from './stage'
@@ -54,6 +58,10 @@ export type Reward =
   | { type: 'relic'; id: string }
   /** 武器库：从牌组选一张攻击牌升级 */
   | { type: 'upgrade'; id: string }
+  /** 鲁班锁：从牌组选一张牌移除 */
+  | { type: 'remove'; id: string }
+  /** 未知芯片：把本场选中的牌加入牌组 */
+  | { type: 'chipCard'; cardId: string }
 
 /** 由调用方注入的内容，引擎不依赖 data 目录 */
 export interface RunContent {
@@ -102,6 +110,10 @@ export interface RunState {
   relics: string[]
   /** 遗物的跨战斗计数（钢笔尖、开心花等），缺省视为全部为 0 */
   relicState?: Record<string, number>
+  /** 路标：本阶段地图上 ? 节点预先确定的事件（节点 id → 事件 id），进入该节点时优先使用 */
+  eventPlan?: Record<string, string>
+  /** 圣痕献祭的能力牌（含升级 / 附魔后缀） */
+  stigmaCard?: string
   /** 奖励界面上尚未领取的奖励 */
   rewards: Reward[]
   /** 先古房提供的三个遗物 */
@@ -161,7 +173,8 @@ export type RunAction =
   /** 事件：选第 index 个选项 */
   | { type: 'chooseEventOption'; index: number }
   /** 事件：在选牌界面选牌组中第 deckIndex 张牌（删除或升级，由事件决定） */
-  | { type: 'eventPickCard'; deckIndex: number }
+  /** 事件选牌：deckIndexes 张数须等于 event.pickCount（缺省 1）；单张可用 deckIndex */
+  | { type: 'eventPickCard'; deckIndex?: number; deckIndexes?: number[] }
   /** 开发模式上帝模式：直接获得卡牌 / 药水 / 遗物（不检查屏幕） */
   | { type: 'cheatGrant'; kind: 'card' | 'potion' | 'relic'; id: string }
   | { type: 'cheatGold' }
@@ -297,7 +310,11 @@ function chooseNode(run: RunState, id: string, god = false): RunResult {
     case 'event': {
       if (!run.content.events?.length)
         return { state: { ...next, screen: 'placeholder' }, events: [] }
-      const def = run.content.events.find((e) => e.id === run.cheatNextEventId) ?? pickEvent(next, id)
+      const planned = run.eventPlan?.[id]
+      const plannedDef = planned ? run.content.events.find((e) => e.id === planned) : undefined
+      const usable = plannedDef && !run.seenEvents.includes(plannedDef.id) && plannedDef.requires?.(next) !== false
+      const def =
+        run.content.events.find((e) => e.id === run.cheatNextEventId) ?? (usable ? plannedDef : pickEvent(next, id))
       const { cheatNextEventId: _used, ...rest } = next
       if (!def) return { state: { ...rest, screen: 'placeholder' }, events: [] }
       return {
@@ -388,7 +405,9 @@ function startBattle(run: RunState, nodeId: string): RunResult {
     playerHp: run.player.hp,
     relics: run.relics,
     relicState: run.relicState ?? {},
+    ...(run.stigmaCard && { stigmaCard: run.stigmaCard }),
     ...(run.content.rewardCards && { discoverPool: run.content.rewardCards }),
+    ...(run.content.colorlessCards && { chipPool: run.content.colorlessCards }),
   })
   const { cheatNextEnemies: _used, ...rest } = run
   const normal = !run.cheatNextEnemies?.length && !run.eventBattle && findNode(run.map, nodeId)?.type === 'monster'
@@ -423,11 +442,38 @@ function acquireRelic(run: RunState, id: string): RunResult {
 export function grantRelic(run: RunState, id: string): RunResult {
   const rng = createRng(deriveSeed(stageSeed(run.seed, run.stage), `relic:${id}`))
   const base: RunState = { ...run, relics: [...run.relics, id] }
-  const { run: next, cards, heal } = RELIC_RULES[id]?.onAcquire?.(base, rng) ?? { run: base }
+  const { run: next, cards, removed, heal } = RELIC_RULES[id]?.onAcquire?.(base, rng) ?? { run: base }
   return {
-    state: next,
-    events: [{ type: 'relicGained', id, ...(cards?.length && { cards }), ...(heal && { heal }) }],
+    state: revealEvents(next),
+    events: [
+      { type: 'relicGained', id, ...(cards?.length && { cards }), ...(heal && { heal }) },
+      ...(removed ?? []).map((cardId) => ({ type: 'cardRemoved' as const, cardId })),
+    ],
   }
+}
+
+/**
+ * 路标：持有且未用过时，把当前地图上尚未走到的 ? 节点逐个预定事件（不放回，与实际抽取同一套规则），
+ * 写进 eventPlan 供地图显示、进入时使用，然后路标用完置灰。前方没有 ? 节点时不消耗，留到下一阶段。
+ */
+export function revealEvents(run: RunState): RunState {
+  if (!run.relics.includes(SIGNPOST_ID) || run.relicState?.[SIGNPOST_ID]) return run
+  const here = findNode(run.map, run.current ?? '')?.floor ?? -1
+  const ahead = run.map.floors
+    .flat()
+    .filter((n) => n.type === 'event' && n.floor > here && !run.visited.includes(n.id))
+    .sort((a, b) => a.floor - b.floor || a.col - b.col)
+  const spent = { ...run.relicState, [SIGNPOST_ID]: 1 }
+  if (!ahead.length || !run.content.events?.length) return { ...run, relicState: spent }
+  const plan: Record<string, string> = {}
+  let sim = run
+  for (const n of ahead) {
+    const def = pickEvent(sim, n.id)
+    if (!def) continue
+    plan[n.id] = def.id
+    sim = { ...sim, seenEvents: [...sim.seenEvents, def.id] }
+  }
+  return { ...run, eventPlan: plan, relicState: spent }
 }
 
 function pickCards(run: RunState, deckIndexes: number[]): RunResult {
@@ -435,11 +481,14 @@ function pickCards(run: RunState, deckIndexes: number[]): RunResult {
   if (run.screen !== 'pick' || !pending) return invalid(run, '当前不在选牌界面')
   const result = resolveRelicPick(run, pending.id, deckIndexes, pending.reward)
   if (!result) return invalid(run, '选择的牌不合法')
-  // 战斗奖励里的选牌（武器库）：只升级，不再获得遗物
+  // 战斗奖励里的选牌（武器库升级 / 鲁班锁移除）：不再获得遗物
   if (pending.reward) {
     return {
       state: { ...result.run, screen: pending.back, pendingRelic: null },
-      events: result.cards?.length ? [{ type: 'cardsUpgraded', cards: result.cards }] : [],
+      events: [
+        ...(result.cards?.length ? [{ type: 'cardsUpgraded' as const, cards: result.cards }] : []),
+        ...(result.removed ?? []).map((cardId) => ({ type: 'cardRemoved' as const, cardId })),
+      ],
     }
   }
   const picked: RunResult = {
@@ -449,7 +498,10 @@ function pickCards(run: RunState, deckIndexes: number[]): RunResult {
       pendingRelic: null,
       relics: [...run.relics, pending.id],
     },
-    events: [{ type: 'relicGained', id: pending.id, cards: result.cards }],
+    events: [
+      { type: 'relicGained', id: pending.id, cards: result.cards },
+      ...(result.removed ?? []).map((cardId) => ({ type: 'cardRemoved' as const, cardId })),
+    ],
   }
   // 事件里获得的遗物：继续结算被暂停的剩余结果
   const ev = picked.state.event
@@ -603,9 +655,20 @@ function continueRun(run: RunState): RunResult {
     )
     relicState = { ...relicState, [SCROLL_ID]: scrollUsed + 1 }
   }
+  // 未知芯片：本场选中的牌可以加入牌组
+  if (battle.chipCard && run.relics.includes(CHIP_ID)) rewards.push({ type: 'chipCard', cardId: battle.chipCard.base })
+  // 鲁班锁：累计 ≥ 20 回合，可从牌组移除一张牌并扣 20，溢出部分保留（不领则计数保留，下场胜利再给）
+  if (
+    run.relics.includes(LUBAN_ID) &&
+    (relicState[LUBAN_ID] ?? 0) >= LUBAN_TURNS &&
+    rewardPickAvailable({ ...run, content }, LUBAN_ID)
+  )
+    rewards.push({ type: 'remove', id: LUBAN_ID })
   if (run.eventBattle?.bonus?.gold) {
     rewards.unshift({ type: 'gold', amount: run.eventBattle.bonus.gold })
   }
+  const bonusRelic = run.eventBattle?.bonus?.relicId
+  if (bonusRelic && !run.relics.includes(bonusRelic)) rewards.push({ type: 'relic', id: bonusRelic })
   if (run.eventBattle?.bonus?.relic) {
     const unowned = (run.content.relicIds ?? []).filter((id) => !run.relics.includes(id))
     const taken = new Set(rewards.flatMap((r) => (r.type === 'relic' ? [r.id] : [])))
@@ -689,7 +752,12 @@ function claimReward(run: RunState, index: number, pick?: number): RunResult {
     case 'relic':
       return acquireRelic(next, reward.id)
     case 'upgrade':
+    case 'remove':
       return { state: { ...next, screen: 'pick', pendingRelic: { id: reward.id, back: 'reward', reward: true } }, events: [] }
+    case 'chipCard': {
+      const content = { ...run.content, deck: [...run.content.deck, cardOnAdd(run, reward.cardId)] }
+      return { state: { ...next, content }, events: [] }
+    }
     case 'cards': {
       if (pick === SKIP_PICK) return { state: next, events: [] }
       const cardId = pick === undefined ? undefined : reward.choices[pick]
@@ -711,6 +779,7 @@ function finishRewards(run: RunState): RunResult {
         stage,
         player: { ...run.player, hp: run.player.maxHp },
         map: generateMap(run.seed, stage),
+        eventPlan: {},
         seenMonsters: [],
         current: null,
         visited: [],
@@ -904,37 +973,43 @@ function afterEventOutcomes(r: RunResult): RunResult {
   return { state: battle.state, events: [...r.events, ...battle.events] }
 }
 
-/** 事件选牌界面：删除或升级选中的牌，然后继续结算剩余结果 */
-function eventPickCard(run: RunState, deckIndex: number): RunResult {
+/** 事件选牌界面：删除 / 升级 / 附魔选中的牌（可一次多张），然后继续结算剩余结果 */
+function eventPickCard(run: RunState, deckIndexes: readonly number[]): RunResult {
   const ev = run.event
   if (run.screen !== 'eventPick' || !ev || !ev.pick) return invalid(run, '当前不在选牌界面')
-  const cardId = run.content.deck[deckIndex]
-  if (cardId === undefined) return invalid(run, '牌不存在')
+  const picked = [...new Set(deckIndexes)]
+  if (picked.length !== deckIndexes.length || picked.length !== (ev.pickCount ?? 1))
+    return invalid(run, `请选择 ${ev.pickCount ?? 1} 张牌`)
+  const ids = picked.map((i) => run.content.deck[i])
+  if (ids.some((c) => c === undefined)) return invalid(run, '牌不存在')
+  const nameOf = (id: string) => run.content.cards[rawId(id)]?.name ?? id
+  const chosen = new Set(picked)
   const events: GameEvent[] = []
   let deck: string[]
-  let line: string
+  let lines: string[]
   if (ev.pick === 'remove') {
-    deck = run.content.deck.filter((_, i) => i !== deckIndex)
-    events.push({ type: 'cardRemoved', cardId })
-    line = `删除了 ${run.content.cards[rawId(cardId)]?.name ?? cardId}`
+    deck = run.content.deck.filter((_, i) => !chosen.has(i))
+    for (const id of ids) events.push({ type: 'cardRemoved', cardId: id as string })
+    lines = ids.map((id) => `删除了 ${nameOf(id as string)}`)
   } else if (ev.pick === 'enchant') {
-    if (!ev.enchant || !canEnchantCard(run.content.cards, cardId, ev.enchant))
+    const enchant = ev.enchant
+    if (!enchant || ids.some((id) => !canEnchantCard(run.content.cards, id as string, enchant)))
       return invalid(run, '该牌不可附魔')
-    deck = run.content.deck.map((c, i) => i === deckIndex ? withEnchant(c, ev.enchant!) : c)
-    events.push({ type: 'cardsEnchanted', cards: [{ from: cardId, to: deck[deckIndex] as string }] })
-    line = `为 ${run.content.cards[rawId(cardId)]?.name ?? cardId} 附魔「${ENCHANTS[ev.enchant]?.name ?? ev.enchant}」`
+    deck = run.content.deck.map((c, i) => (chosen.has(i) ? withEnchant(c, enchant) : c))
+    events.push({ type: 'cardsEnchanted', cards: picked.map((i) => ({ from: run.content.deck[i] as string, to: deck[i] as string })) })
+    lines = ids.map((id) => `为 ${nameOf(id as string)} 附魔「${ENCHANTS[enchant]?.name ?? enchant}」`)
   } else {
-    if (!isForgeable(run.content.cards, cardId)) return invalid(run, '该牌不可升级')
-    deck = run.content.deck.map((c, i) => (i === deckIndex ? upgradedId(c) : c))
-    events.push({ type: 'cardsUpgraded', cards: [{ from: cardId, to: deck[deckIndex] as string }] })
-    line = `升级了 ${run.content.cards[rawId(cardId)]?.name ?? cardId}`
+    if (ids.some((id) => !isForgeable(run.content.cards, id as string))) return invalid(run, '该牌不可升级')
+    deck = run.content.deck.map((c, i) => (chosen.has(i) ? upgradedId(c) : c))
+    events.push({ type: 'cardsUpgraded', cards: picked.map((i) => ({ from: run.content.deck[i] as string, to: deck[i] as string })) })
+    lines = ids.map((id) => `升级了 ${nameOf(id as string)}`)
   }
   const pending = ev.pending
   const resumed: RunState = {
     ...run,
     screen: 'event',
     content: { ...run.content, deck },
-    event: { ...ev, pick: null, enchant: undefined, pending: [], result: [...ev.result, line] },
+    event: { ...ev, pick: null, enchant: undefined, pickCount: undefined, pending: [], result: [...ev.result, ...lines] },
   }
   const rng = createRng(deriveSeed(stageSeed(run.seed, run.stage), `event:${run.current}:pick:${ev.result.length}`))
   const r = afterEventOutcomes(resolveOutcomes(resumed, pending, rng, acquireRelic))
@@ -1084,6 +1159,6 @@ export function dispatchRun(run: RunState, action: RunAction): RunResult {
     case 'chooseEventOption':
       return chooseEventOption(run, action.index)
     case 'eventPickCard':
-      return eventPickCard(run, action.deckIndex)
+      return eventPickCard(run, action.deckIndexes ?? (action.deckIndex === undefined ? [] : [action.deckIndex]))
   }
 }

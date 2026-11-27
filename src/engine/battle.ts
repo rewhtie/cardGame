@@ -38,10 +38,11 @@ import {
   isCombatRemaining,
   releaseHolds,
   HOLD_PREFIX,
+  cashPhantomHp,
 } from './effects'
 import { growCard, growthPlays, progressOf, rawId, resolveCards, toInstanceIds } from './enchant'
 import { POTION_RULES } from './potions'
-import { fireRelics, modifyEffect, relicMaxEnergy } from './relics'
+import { DARK_CARVING_ID, fireRelics, isCarved, modifyEffect, relicMaxEnergy, STIGMA_ID } from './relics'
 import { shuffle } from './rng'
 import { adjacentAlly, attackBonusAt, currentIntent, intentIndexAt, lifeShareTarget, priorityLifeShare, revivalTarget } from './intents'
 import { cardPlayBlock, cardTypePlayBlock } from './cardRules'
@@ -183,11 +184,22 @@ export function createBattle(config: BattleConfig): DispatchResult {
     rngState,
     gold: config.playerGold ?? 0,
     ...(config.discoverPool && { discoverPool: config.discoverPool }),
+    ...(config.chipPool && { chipPool: config.chipPool }),
   }
   const events: GameEvent[] = []
   fireRelics(s, 'onBattleStart', events)
+  applyStigma(s, config, events)
   startPlayerTurn(s, events)
   return { state: s, events }
+}
+
+/** 圣痕：开战时把献祭的能力牌（按它升级 / 附魔后的样子）免费结算一次，不经过出牌流程 */
+function applyStigma(s: BattleState, config: BattleConfig, events: GameEvent[]) {
+  const id = config.stigmaCard
+  if (!id || !s.relics.includes(STIGMA_ID)) return
+  const card = resolveCards(config.cards, [id])[id]
+  if (!card) return
+  for (const effect of card.effects) resolveCardEffect(s, card, effect, events, 0, 0)
 }
 
 /** 出牌结算完后，存活敌人身上的"汲取"类被动削弱玩家的力量和敏捷，削弱量记在玩家的"枯竭"上 */
@@ -291,11 +303,24 @@ const relicXBonus = (s: BattleState) => (s.relics.includes('featherDuster') ? FE
 /** 二重长矛：本场第一张攻击牌重放的次数 */
 export const SPEAR_REPLAYS = 2
 
-/** 二重长矛：本场第一张攻击牌 → 标记已用并返回 true（重放 SPEAR_REPLAYS 次并消耗；标记在战斗开始时清掉） */
-function takeDoubleSpear(s: BattleState, card: CardDef): boolean {
-  if (card.kind !== 'attack' || !s.relics.includes('doubleSpear') || s.relicState.doubleSpear) return false
-  s.relicState = { ...s.relicState, doubleSpear: 1 }
-  return true
+/** 遗物给这张攻击牌的额外重放次数（>0 时该牌消耗）：二重长矛本场第一张 +SPEAR_REPLAYS，杀戮人偶每回合第一张 +1 */
+/** 暗之刻：带成长 / 附魔的技能牌额外重放 1 次（不像二重长矛那样消耗） */
+const darkCarvingReplays = (s: BattleState, card: CardDef) =>
+  card.kind === 'skill' && s.relics.includes(DARK_CARVING_ID) && isCarved(card) ? 1 : 0
+
+function takeDoubleSpear(s: BattleState, card: CardDef): number {
+  let n = 0
+  if (card.kind !== 'attack') return n
+  if (s.relics.includes('doubleSpear') && !s.relicState.doubleSpear) {
+    s.relicState = { ...s.relicState, doubleSpear: 1 }
+    n += SPEAR_REPLAYS
+  }
+  // 杀戮人偶：每回合第一张攻击牌重放 1 次并消耗
+  if (s.relics.includes('killingDoll') && !s.relicState.killingDoll) {
+    s.relicState = { ...s.relicState, killingDoll: 1 }
+    n += 1
+  }
+  return n
 }
 
 function queueReplay(s: BattleState, card: CardDef, cardId: string, x: number, enemyIndex: number) {
@@ -481,15 +506,18 @@ function playCard(state: BattleState, handIndex: number, target?: number, pick?:
   // 感电 / 活力：打出前就有的层数才加成这张牌；用后消耗按持有者结算（见 consumeAttackBuffs）
   const before = snapshotAttack(s, 'player', 0)
   s.cardKill = false
+  const fromEvent = events.length
   for (const effect of card.effects) {
     resolveCardEffect(s, card, modifyEffect(s, card, effect), events, x, enemyIndex, cardId)
   }
+  cashPhantomHp(s, events.slice(fromEvent), events)
   // 蜕变：带成长的攻击牌斩杀（这张牌的伤害打死了敌人），该牌成长层数额外 +2
   if (growthPlays(card) && card.kind === 'attack' && s.cardKill && s.relics.includes('metamorphosis')) {
     const counts = (s.evolveCounts ??= {})
     counts[cardId] = (counts[cardId] ?? progressOf(cardId)) + 2
   }
   if (card.effects.some((e) => e.type === 'playTop')) playTopCard(s, events)
+  if (card.kind === 'skill' && s.relics.includes('chaosRing')) playSameName(s, cardId, events)
   consumeAttackBuffs(s, 'player', 0, before, { damaging: hasDamage(card), attack: card.kind === 'attack' }, events)
   afterPlay(s, card, paid, events)
   fireRelics(s, 'onCardPlayed', events, card)
@@ -501,8 +529,7 @@ function playCard(state: BattleState, handIndex: number, target?: number, pick?:
     events.push({ type: 'cardEnchantGrew', cardId })
   }
   queueReplay(s, s.cards[cardId] ?? card, cardId, x, enemyIndex)
-  if (spear)
-    for (let k = 0; k < SPEAR_REPLAYS; k++)
+  for (let k = 0; k < spear + darkCarvingReplays(s, card); k++)
       queueReplay(s, { ...(s.cards[cardId] ?? card), replay: true }, cardId, x, enemyIndex)
   drainReplays(s, events)
   if (card.oneShot) finishOneShot(s, cardId)
@@ -545,6 +572,27 @@ function playTopCard(s: BattleState, events: GameEvent[]) {
   }
   const id = s.drawPile.shift()
   if (id === undefined) return
+  autoPlay(s, id, true, events)
+}
+
+/** 混沌之戒：把抽牌堆里与 cardId 同名（不论升级 / 附魔）的牌依次自动打出，打完进弃牌堆 */
+function playSameName(s: BattleState, cardId: string, events: GameEvent[]) {
+  const name = rawId(cardId)
+  const ids = s.drawPile.filter((id) => rawId(id) === name)
+  if (!ids.length) return
+  s.drawPile = s.drawPile.filter((id) => rawId(id) !== name)
+  for (const id of ids) {
+    if (s.phase !== 'player') {
+      s.discardPile.push(id)
+      continue
+    }
+    events.push({ type: 'cardTriggered', cardId: id })
+    autoPlay(s, id, false, events)
+  }
+}
+
+/** 自动打出一张已离开牌堆的牌（不花费用）；exhaust 为 true 时打完消耗（天命），否则进弃牌堆 */
+function autoPlay(s: BattleState, id: string, exhaust: boolean, events: GameEvent[]) {
   const def = s.cards[id]
   const target = firstTargetableEnemy(s)
   if (!def || def.unplayable || cardTypePlayBlock(s, def) || target < 0 || (def.target === 'enemy' && !s.enemies[target])) {
@@ -558,8 +606,10 @@ function playTopCard(s: BattleState, events: GameEvent[]) {
     return
   }
   const blaze = (s.player.statuses.blaze ?? 0) > 0
+  const spear = takeDoubleSpear(s, def)
   if (!blaze && !def.oneShot && def.kind !== 'power') {
-    exhaustCard(s, id, events, false) // 天命打出的牌一律消耗
+    if (exhaust || spear) exhaustCard(s, id, events, false) // 天命打出的牌一律消耗
+    else s.discardPile.push(id)
   }
   if (def.kind === 'skill') s.turnSkills = (s.turnSkills ?? 0) + 1
   if (def.kind === 'attack') {
@@ -568,19 +618,20 @@ function playTopCard(s: BattleState, events: GameEvent[]) {
     else if (def.target === 'allEnemies')
       s.enemies.forEach((e, i) => e.hp > 0 && stripEnemyBuff(s, i, events))
   }
-  const spear = takeDoubleSpear(s, def)
   const x = def.cost === 'X' ? (def.xBonus ?? 0) + relicXBonus(s) : 0
   // 自动打出的牌单独判断时机：先收起外层牌的命中记录，结算完再还回去
   const outerStruck = s.enemies.map((e) => e.struck)
   s.enemies.forEach((e) => delete e.struck)
+  const fromEvent = events.length
   for (const effect of def.effects) {
     if (effect.type === 'exhaustStatusCard') continue
     resolveCardEffect(s, def, modifyEffect(s, def, effect), events, x, target, id)
   }
+  cashPhantomHp(s, events.slice(fromEvent), events)
   crackEnemies(s, events, true)
   s.enemies.forEach((e, i) => { if (outerStruck[i]) e.struck = true })
   queueReplay(s, def, id, x, target)
-  if (spear) for (let k = 0; k < SPEAR_REPLAYS; k++) queueReplay(s, { ...def, replay: true }, id, x, target)
+  for (let k = 0; k < spear + darkCarvingReplays(s, def); k++) queueReplay(s, { ...def, replay: true }, id, x, target)
   if (def.oneShot) finishOneShot(s, id)
   if (blaze) blazeAfterPlay(s, id, !def.oneShot, events)
   else if (def.effects.some((e) => e.type === 'mentalOverload') && (s.player.statuses.blaze ?? 0) > 0)
@@ -640,6 +691,14 @@ function resolvePending(state: BattleState, picks: number[]): DispatchResult {
     for (const id of tossed) events.push({ type: 'cardDiscarded', cardId: id })
     if (tossed.length) (s.discarded ??= []).push(...tossed)
     s.drawPile = [...top.filter((_, i) => !gone.has(i)), ...s.drawPile.slice(p.cards.length)]
+  } else if (p.kind === 'chip') {
+    if (picks.length !== 1 || picks[0]! >= p.options.length) return invalid(state, '需要选择一张牌')
+    const base = p.options[picks[0]!]!
+    const free = s.cards[base]?.cost !== 'X'
+    const id = spawnCardInstance(s, base, 'u', free ? { cost: 0 } : {})
+    s.chipCard = { base, instance: id }
+    s.hand.push(id)
+    events.push({ type: 'cardAdded', cardId: id, count: 1, to: 'hand' })
   } else {
     if (picks.length !== 1 || picks[0]! >= p.options.length) return invalid(state, '需要选择一张牌')
     const id = spawnCardInstance(s, p.options[0 + picks[0]!]!, 'd', { cost: 0 })
@@ -678,7 +737,7 @@ export function autoResolve(state: BattleState): DispatchResult | null {
       .filter((x) => !p.statusOnly || state.cards[state.hand[x.i] ?? '']?.rarity === 'status')
       .sort((a, b) => Number(b.bad) - Number(a.bad))
     picks = order.slice(0, p.count).map((x) => x.i)
-  } else if (p.kind === 'copy' || p.kind === 'discover') picks = [0]
+  } else if (p.kind === 'copy' || p.kind === 'discover' || p.kind === 'chip') picks = [0]
   else if (p.kind === 'retrieve') picks = Array.from({ length: p.count }, (_, i) => i)
   return resolvePending(state, picks)
 }
@@ -853,9 +912,11 @@ function endTurn(state: BattleState): DispatchResult {
       return
     }
     const actingDef = enemy.def
-    const sharingPriority = priorityLifeShare(enemy, s.enemies) || !!revivalTarget(enemy, s.enemies)
+    const sharingPriority = priorityLifeShare(enemy, s.enemies) || !!revivalTarget(enemy, s.enemies) || !!enemy.shellPending
+    const shelling = !!enemy.shellPending && !priorityLifeShare(enemy, s.enemies) && !revivalTarget(enemy, s.enemies)
     const intent = currentIntent(enemy, s.enemies)
     if (!intent) return
+    if (shelling) delete enemy.shellPending
     events.push({ type: 'enemyActed', intent, enemyIndex })
     // 主动作之后依次执行 also（同一回合的多个动作）；中途逃跑或玩家倒下则停止
     for (const act of [intent, ...(intent.also ?? [])] as IntentAction[]) {

@@ -64,6 +64,8 @@ const ROW_GAP = 120
 const PAD_Y = 110
 const NODE_R = 18
 const DRAG_THRESHOLD = 5
+/** 路标对话框宽度：图标 + 标题字数 */
+const bubbleW = (title: string) => 40 + title.length * 13
 
 const ICONS: Record<NodeType, string> = {
   ancient: '🏺',
@@ -139,6 +141,8 @@ const nodes = computed(() =>
     reachable: reachable.value.has(node.id),
     visited: visited.value.has(node.id),
     current: props.run.current === node.id,
+    /** 路标揭示的事件 */
+    planned: node.type === 'event' ? props.run.content.events?.find((e) => e.id === props.run.eventPlan?.[node.id]) : undefined,
   })),
 )
 
@@ -290,6 +294,50 @@ function onClick(id: string, canChoose: boolean) {
             :style="{ fontSize: `${n.node.type === 'boss' ? 28 : 18}px` }"
           >
             <Emoji :e="ICONS[n.node.type]" />
+          </div>
+        </foreignObject>
+        <circle
+          v-if="n.planned && !n.visited"
+          :r="NODE_R + 12"
+          fill="none"
+          stroke="#c084fc"
+          stroke-width="2.5"
+          stroke-dasharray="5 4"
+          class="planned-ring"
+        />
+        <title v-if="n.planned">路标：{{ n.planned.title }}</title>
+      </g>
+
+      <!-- 路标揭示的事件：对话框指向 ? 节点 -->
+      <g
+        v-for="n in nodes.filter((m) => m.planned && !m.visited)"
+        :key="`plan-${n.node.id}`"
+        :transform="`translate(${n.x}, ${n.y})`"
+        :opacity="highlight && highlight !== 'event' ? 0.25 : 1"
+        pointer-events="none"
+      >
+        <path
+          d="M21 -21 L34 -36 L48 -36 Z"
+          fill="#2a1840"
+          stroke="#c084fc"
+          stroke-width="2"
+          stroke-linejoin="round"
+        />
+        <rect
+          x="26"
+          y="-66"
+          :width="bubbleW(n.planned!.title)"
+          height="30"
+          rx="8"
+          fill="#2a1840"
+          stroke="#c084fc"
+          stroke-width="2"
+        />
+        <path d="M33 -36 L47 -36" stroke="#2a1840" stroke-width="3" />
+        <foreignObject x="26" y="-66" :width="bubbleW(n.planned!.title)" height="30">
+          <div class="planned-bubble">
+            <Emoji :e="n.planned!.icon" />
+            <span>{{ n.planned!.title }}</span>
           </div>
         </foreignObject>
       </g>
@@ -518,5 +566,25 @@ function onClick(id: string, canChoose: boolean) {
   text-align: center;
   font-size: 0.8rem;
   color: #b09c86;
+}
+.planned-ring {
+  animation: planned-spin 6s linear infinite;
+}
+@keyframes planned-spin {
+  to {
+    stroke-dashoffset: -54;
+  }
+}
+.planned-bubble {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  color: #f3e8ff;
+  white-space: nowrap;
 }
 </style>
