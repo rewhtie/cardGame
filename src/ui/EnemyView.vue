@@ -87,8 +87,9 @@ const mainIntentTip = computed(() => {
           (i.hits && i.hits > 1
             ? `造成 ${dmg.value} 点伤害，连击 ${i.hits} 次`
             : `造成 ${dmg.value} 点伤害`) +
+          (props.enemy.statuses.swindle ? '（讹诈：扣除最大生命值上限）' : '') +
           (i.addCards
-            ? `，并往你的弃牌堆塞入 ${i.addCards.count} 张【${cardName(i.addCards.cardId)}】`
+            ? `，并往你的${i.addCards.to === 'draw' ? '抽牌堆' : '弃牌堆'}塞入 ${i.addCards.count} 张【${cardName(i.addCards.cardId)}】`
             : '') + (i.selfStun ? `，攻击后必定自身晕眩 ${i.selfStun} 回合` : ''),
         color: '#f87171',
       }
@@ -129,7 +130,7 @@ const mainIntentTip = computed(() => {
       const st = statusById[i.status]
       return {
         name: i.type === 'debuff' ? '减益' : '增益',
-        text: `${i.type === 'debuff' ? '给你' : i.target === 'selfAndAlly' ? '自身与相邻队友各' : '自身'}添加 ${i.stacks} 层【${st?.name ?? i.status}】：${(st?.text ?? '').replaceAll('N', String(i.stacks))}`,
+        text: `${i.type === 'debuff' ? (i.target === 'all' ? '给全场（你与所有敌人，含自身）' : '给你') : i.target === 'selfAndAlly' ? '自身与相邻队友各' : '自身'}添加 ${i.stacks} 层【${st?.name ?? i.status}】：${(st?.text ?? '').replaceAll('N', String(i.stacks))}`,
         color: '#c4b5fd',
       }
     }
@@ -144,7 +145,7 @@ const intentTip = computed(() => {
       case 'addCards':
         return `往你的${a.to === 'draw' ? '抽牌堆随机位置' : '弃牌堆'}塞入 ${a.count} 张【${cardName(a.cardId)}】`
       case 'debuff':
-        return `给你添加 ${a.stacks} 层【${statusById[a.status]?.name ?? a.status}】`
+        return `${a.target === 'all' ? '给全场（含自身）' : '给你'}添加 ${a.stacks} 层【${statusById[a.status]?.name ?? a.status}】`
       case 'buff':
         return `${a.target === 'selfAndAlly' ? '自身与相邻队友各' : '自身'}添加 ${a.stacks} 层【${statusById[a.status]?.name ?? a.status}】${a.untilNextAction ? '（到下次行动前）' : ''}`
       case 'defend':

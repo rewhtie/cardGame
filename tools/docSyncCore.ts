@@ -88,7 +88,7 @@ const ENEMY_ROLE: Record<string, string> = {
 function actionText(a: ActionSpec): string {
   switch (a.type) {
     case 'attack':
-      return `攻击 ${a.damage}${a.hits && a.hits > 1 ? `×${a.hits}` : ''}${a.grow ? `（每次 +${a.grow}）` : ''}${a.addCards ? `，塞 ${a.addCards.count} 张 ${a.addCards.cardId}` : ''}${a.selfStun ? `，攻击后自身晕眩 ${a.selfStun} 回合` : ''}`
+      return `攻击 ${a.damage}${a.hits && a.hits > 1 ? `×${a.hits}` : ''}${a.grow ? `（每次 +${a.grow}）` : ''}${a.addCards ? `，塞 ${a.addCards.count} 张 ${a.addCards.cardId} 到${a.addCards.to === 'draw' ? '抽牌堆' : '弃牌堆'}` : ''}${a.selfStun ? `，攻击后自身晕眩 ${a.selfStun} 回合` : ''}`
     case 'defend':
       return `${a.target === 'allAllies' ? '自身与存活队友各' : a.target === 'selfAndAlly' ? '自身与相邻队友各' : ''}防御 ${a.block}`
     case 'heal':
@@ -102,7 +102,7 @@ function actionText(a: ActionSpec): string {
     case 'revive':
       return '复活最早死亡的符合条件同族，不推进普通意图循环'
     case 'debuff':
-      return `给你 ${a.stacks} 层 ${a.status}`
+      return `${a.target === 'all' ? '全场' : '给你'} ${a.stacks} 层 ${a.status}`
     case 'buff':
       return `${a.target === 'selfAndAlly' ? '自身与相邻队友各' : '自身'} ${a.stacks} 层 ${a.status}${a.untilNextAction ? '（到下次行动前）' : ''}`
     case 'addCards':
@@ -168,7 +168,7 @@ export function renderEnemiesDoc(data: EnemyData): string {
         (e.actionPriority ? `行动优先级 ${e.actionPriority}<br>` : '') + planText(e) +
           (e.stunPhase ? `<br>首次跳过眩晕行动后永久切换：移除 ${e.stunPhase.removeStatuses?.join('、') || '无'}，获得 ${statusesText(e.stunPhase.startStatuses) || '无'}；重置意图<br>${planText(e.stunPhase)}` : '') +
           (e.hpPhase
-            ? `<br>生命 ≤ ${e.maxHp * e.hpPhase.threshold} 时${e.hpPhase.name ?? '切换阶段'}：移除 ${e.hpPhase.removeStatuses.join('、')}，获得 ${statusesText(e.hpPhase.startStatuses)}；重置意图，停止补充旧阶段状态<br>${planText(e.hpPhase)}`
+            ? `<br>生命 ≤ ${e.maxHp * e.hpPhase.threshold} 时${e.hpPhase.name ?? '切换阶段'}：移除 ${e.hpPhase.removeStatuses.join('、') || '无'}，获得 ${statusesText(e.hpPhase.startStatuses) || '无'}；重置意图，停止补充旧阶段状态<br>${planText(e.hpPhase)}`
             : ''),
         [...(e.splitInto ?? []), ...(e.splitOnDeath ?? [])].map(name).join('、'),
       ]),

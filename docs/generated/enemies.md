@@ -2,7 +2,7 @@
 
 # 敌人与遭遇
 
-共 32 个敌人、4 个固定遭遇。数据来自 `src/data/enemies.json`。
+共 35 个敌人、4 个固定遭遇。数据来自 `src/data/enemies.json`。
 
 ## 敌人
 
@@ -27,10 +27,10 @@
 | golem-guard | 石头人·守 | 其他 |  | 30 | <br>族群：golem；死亡／进入待爆炸时重置力量和意图<br>同族死亡后追加 20 点遗志重击，打完自身碎裂 | 1. 给你 2 层 frail<br>2. 攻击 4×2<br>3. 自身 3 层 thorns（到下次行动前）<br>4. 保护相邻队友（右侧优先）：它无法被单体攻击和单体技能选中，自动打出、随机目标也会跳过它；全体攻击照常命中；到下次行动前 |  |
 | golem-striker | 石头人·击 | 其他 |  | 30 | <br>族群：golem；死亡／进入待爆炸时重置力量和意图<br>同族死亡后追加 20 点遗志重击，打完自身碎裂 | 1. 给你 2 层 vulnerable<br>2. 攻击 8<br>3. 自身与相邻队友各 5 层 vigor<br>4. 攻击 8 |  |
 | slime-boss | 史莱姆老大 | Boss |  | 140 | split×1 | 1. 往弃牌堆塞 3 张 slimed<br>2. 蓄力<br>3. 攻击 35 | 大尖刺史莱姆、大酸液史莱姆 |
-| large-spike-slime | 大尖刺史莱姆 | 其他 |  | 64 | split×1 | 1. 攻击 16，塞 2 张 slimed<br>2. 给你 2 层 frail | 中尖刺史莱姆、中尖刺史莱姆 |
-| large-acid-slime | 大酸液史莱姆 | 其他 |  | 68 | split×1 | 1. 攻击 11，塞 2 张 slimed<br>2. 攻击 16<br>3. 给你 2 层 weak | 中酸液史莱姆、中酸液史莱姆 |
-| medium-spike-slime | 中尖刺史莱姆 | 其他 |  | 32 |  | 1. 攻击 8，塞 1 张 slimed<br>2. 给你 1 层 frail |  |
-| medium-acid-slime | 中酸液史莱姆 | 其他 |  | 34 |  | 1. 攻击 7，塞 1 张 slimed<br>2. 攻击 10<br>3. 给你 1 层 weak |  |
+| large-spike-slime | 大尖刺史莱姆 | 其他 |  | 64 | split×1 | 1. 攻击 16，塞 2 张 slimed 到弃牌堆<br>2. 给你 2 层 frail | 中尖刺史莱姆、中尖刺史莱姆 |
+| large-acid-slime | 大酸液史莱姆 | 其他 |  | 68 | split×1 | 1. 攻击 11，塞 2 张 slimed 到弃牌堆<br>2. 攻击 16<br>3. 给你 2 层 weak | 中酸液史莱姆、中酸液史莱姆 |
+| medium-spike-slime | 中尖刺史莱姆 | 其他 |  | 32 |  | 1. 攻击 8，塞 1 张 slimed 到弃牌堆<br>2. 给你 1 层 frail |  |
+| medium-acid-slime | 中酸液史莱姆 | 其他 |  | 34 |  | 1. 攻击 7，塞 1 张 slimed 到弃牌堆<br>2. 攻击 10<br>3. 给你 1 层 weak |  |
 | small-slime | 小史莱姆 | 其他 |  | 20 |  | 1. 攻击 5<br>2. 防御 4 |  |
 | slime | 史莱姆 | 其他 |  | 40 |  | 1. 攻击 8<br>2. 防御 6<br>3. 攻击 12 |  |
 | spore-slime | 孢子史莱姆 | 其他 |  | 40 |  | 1. 给你 1 层 weak<br>2. 攻击 8<br>3. 防御 6 |  |
@@ -40,6 +40,9 @@
 | horse-face | 马面 | Boss |  | 85 | lifeShare×1 | 行动优先级 1<br>1. 给你 2 层 frail；给你 2 层 vulnerable<br>2. 自身与存活队友各恢复 10 生命<br>3. 自身与存活队友各防御 8 |  |
 | seal | 封 | 精英（第 2 大层原生数值） |  | 80 |  | 1. 攻击 4×3<br>2. 给你 2 层 frail；给你 1 层 skillSeal<br>3. 攻击 2×3；给你 2 层 vulnerable<br>4. 攻击 8<br>5. 攻击 8；给你 1 层 skillSeal |  |
 | lock | 锁 | 精英（第 2 大层原生数值） |  | 80 |  | 1. 给你 2 层 weak；给你 1 层 attackLock<br>2. 攻击 3×6<br>3. 攻击 3×4；给你 2 层 weak<br>4. 防御 15<br>5. 攻击 12；给你 1 层 attackLock |  |
+| glyph-wrong | 讹 | 普通（第 2 大层原生数值） | 1.5 | 50 | swindle×1 | 1. 攻击 7；往抽牌堆随机位置塞 1 张 iou<br>2. 自身 1 层 extort（到下次行动前）<br>3. 攻击 4×2<br>4. 给你 2 层 frail；往弃牌堆塞 2 张 iou |  |
+| glyph-burn | 焚 | 普通（第 2 大层原生数值） | 2 | 46 | environBurn×3、regrowBurn×1、assimilateBurn×1、reformBurn×1、barricade×45 | 1. 给你 4 层 burn<br>2. 攻击 1×2<br>3. 攻击 6；往弃牌堆塞 1 张 burn<br>4. 给你 3 层 burn；攻击 3 |  |
+| elite-etch | 蚀 | 精英（第 2 大层原生数值） |  | 95 | environPoison×3、regrowPoison×1、assimilatePoison×1、infectPoison×1 | 1. 攻击 7×3；给你 2 层 vulnerable<br>2. 自身 1 层 woundSpawn；攻击 10<br>3. 攻击 16；往弃牌堆塞 2 张 debris<br>4. 给你 2 层 weak；给你 2 层 frail；攻击 8<br>5. 防御 18；自身 3 层 thorns（到下次行动前） |  |
 
 ## 固定遭遇
 

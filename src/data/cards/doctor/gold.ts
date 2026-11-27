@@ -125,4 +125,13 @@ export const doctorGold: Card[] = [
     .exhaust()
     .reward()
     .upgrade((u) => u.damagePerTargetStatus(0, 'poison', 1, 'keep').noExhaust()),
+  Card.gold('meaningless', '意义不明')
+    .icon('card-meaningless')
+    .cost(2)
+    .targetSelf()
+    .dumpDraw()
+    .draw(5)
+    .exhaust()
+    .reward()
+    .upgrade((u) => u.retain()),
 ]

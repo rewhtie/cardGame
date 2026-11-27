@@ -622,6 +622,17 @@ const players: { [T in GameEvent['type']]?: (e: Ev<T>, ctx: PlayCtx) => Promise<
     await new Promise((r) => later(110, () => r(undefined)))
   },
   damageDealt: playDamage,
+  maxHpDrained: async (e) => {
+    const el = spriteOf('player')
+    if (e.blocked > 0) float(el, `🛡 -${e.blocked}`, 'fx-blocked')
+    if (e.amount > 0) {
+      float(el, `-${e.amount} 上限`, 'fx-hurt')
+      screenHit(e.amount >= 10)
+      await hitReact(el)
+    } else if (e.blocked > 0) {
+      await glow(el, GLOW.block)
+    }
+  },
   blockGained: (e) => {
     // 玩家的防御只在徽章上演，不动整块左栏
     const isPlayer = e.target === 'player'

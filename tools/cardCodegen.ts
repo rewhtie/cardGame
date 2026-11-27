@@ -42,9 +42,8 @@ function effectCall(e: Effect): string {
       return `.gainEnergy(${e.amount})`
     case 'applyStatus':
       if (e.temp && e.to === 'self') return `.tempStatus(${q(e.status)}, ${e.stacks})`
-      return e.to === 'self'
-        ? `.applyStatus(${q(e.status)}, ${e.stacks})`
-        : `.applyStatus(${q(e.status)}, ${e.stacks}, ${q(e.to)})`
+      if (e.to === 'self') return `.applyStatus(${q(e.status)}, ${e.stacks}${e.asStacks ? ", 'self', true" : ''})`
+      return `.applyStatus(${q(e.status)}, ${e.stacks}, ${q(e.to)}${e.asStacks ? ', true' : ''})`
     case 'heal':
       return `.heal(${e.amount})`
     case 'loseHp':
@@ -109,6 +108,12 @@ function effectCall(e: Effect): string {
     }
     case 'reshuffle':
       return '.reshuffle()'
+    case 'dumpDraw':
+      return '.dumpDraw()'
+    case 'swapPiles':
+      return '.swapPiles()'
+    case 'recycleAll':
+      return e.topdeck ? '.recycleAll(true)' : '.recycleAll()'
     case 'blockByIntent':
       return '.blockByIntent()'
     case 'goldIfKill':

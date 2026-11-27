@@ -78,6 +78,8 @@ describe('sfxSlotsForEvent', () => {
       potionUsed: { type: 'potionUsed', potionId: 'p' },
       potionGained: { type: 'potionGained', potionId: 'p' },
       damageDealt: hit('enemy', 3),
+      maxHpDrained: { type: 'maxHpDrained', amount: 3, blocked: 0 },
+      goldLost: { type: 'goldLost', amount: 5 },
       blockGained: { type: 'blockGained', target: 'player', amount: 3 },
       cardDrawn: { type: 'cardDrawn', cardId: 'strike' },
       reshuffled: { type: 'reshuffled' },

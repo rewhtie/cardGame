@@ -61,7 +61,15 @@ export type Effect =
   | { type: 'draw'; count: number }
   | { type: 'gainEnergy'; amount: number }
   /** temp：仅对自身有效，层数在玩家回合结束时失去 */
-  | { type: 'applyStatus'; status: string; stacks: number; to: 'self' | 'target' | 'allEnemies'; temp?: boolean }
+  | {
+      type: 'applyStatus'
+      status: string
+      stacks: number
+      to: 'self' | 'target' | 'allEnemies'
+      temp?: boolean
+      /** 卡面写成「获得 N 层X」而不是展开状态说明（层数本身有意义、会自己衰减的状态用） */
+      asStacks?: boolean
+    }
   | { type: 'heal'; amount: number }
   /** 玩家失去生命：无视格挡 */
   | { type: 'loseHp'; amount: number }
@@ -99,6 +107,12 @@ export type Effect =
   | { type: 'redraw'; extra: number }
   /** 把弃牌堆洗进抽牌堆 */
   | { type: 'reshuffle' }
+  /** 抽牌堆全部置入弃牌堆（不算丢弃） */
+  | { type: 'dumpDraw' }
+  /** 抽牌堆与弃牌堆互换 */
+  | { type: 'swapPiles' }
+  /** 手牌、弃牌堆、消耗堆的牌全部洗入抽牌堆；topdeck：之后可选 1 张置于抽牌堆顶 */
+  | { type: 'recycleAll'; topdeck?: boolean }
   /** 目标敌人的意图是攻击时，获得等同其单段伤害的格挡 */
   | { type: 'blockByIntent' }
   /** 前面的伤害击杀了目标，则获得金币 */
@@ -146,6 +160,8 @@ export interface CardDef {
   mustPlayFirst?: boolean
   /** 回合结束时若在手牌中，玩家失去这么多生命 */
   endTurnLoseHp?: number
+  /** 回合结束时若在手牌中，玩家失去这么多金币（最低到 0） */
+  endTurnLoseGold?: number
   /** 抽到这张牌时，玩家失去这么多能量（最低到 0） */
   drawLoseEnergy?: number
   /** 回合结束时每张在手牌中的此牌，向弃牌堆生成一张自身（本次新生成的不触发） */
@@ -174,7 +190,7 @@ export interface CardDef {
 /** 一个回合里的单个动作 */
 export type IntentAction =
   /** hits：多段攻击，每段独立结算伤害（缺省 1 段） */
-  | { type: 'attack'; damage: number; hits?: number; grow?: number; selfStun?: number; addCards?: { cardId: string; count: number } }
+  | { type: 'attack'; damage: number; hits?: number; grow?: number; selfStun?: number; addCards?: { cardId: string; count: number; to?: 'discard' | 'draw' } }
   /** selfAndAlly：自身与相邻队友（右侧优先，没有则左侧） */
   | { type: 'defend'; block: number; target?: 'self' | 'allAllies' | 'selfAndAlly' }
   | { type: 'heal'; amount: number; target?: 'self' | 'allAllies' | 'selfAndAlly' }
@@ -188,8 +204,8 @@ export type IntentAction =
   | { type: 'deathStrike'; damage: number }
   /** 死亡分裂的分身有同伴阵亡后改为合体：本体按 ratio 复活（运行时替换，不在数据里配置） */
   | { type: 'regroup'; ratio: number }
-  /** 给玩家上状态 */
-  | { type: 'debuff'; status: string; stacks: number }
+  /** 给玩家上状态；all 表示全场（玩家与所有存活敌人，含自己） */
+  | { type: 'debuff'; status: string; stacks: number; target?: 'all' }
   /** 给自己上状态；selfAndAlly 同时给相邻队友；untilNextAction 表示持续到持有者下次行动前 */
   | { type: 'buff'; status: string; stacks: number; target?: 'self' | 'selfAndAlly'; untilNextAction?: boolean }
   /** 往玩家指定牌堆塞牌；缺省为弃牌堆，抽牌堆随机插入 */
@@ -292,6 +308,8 @@ export type Pending =
   | { kind: 'retrieve'; count: number; cards: string[]; slots: number[] }
   /** 遗弃徽章：可选 0~1 张刚弃掉的牌放回手牌 */
   | { kind: 'recover'; cards: string[] }
+  /** 未知公式+：可选 0~1 张抽牌堆里的牌置于顶部；cards 按名字排序（不泄露牌序），slots 为它们在抽牌堆里的位置 */
+  | { kind: 'topdeck'; cards: string[]; slots: number[] }
 
 export type Phase = 'player' | 'enemy' | 'won' | 'lost'
 
@@ -337,6 +355,12 @@ export interface EnemyState {
   shellLost?: number
   /** 被打入龟缩，下次行动改为龟缩意图（荆棘 + 格挡），不推进原意图 */
   shellPending?: boolean
+  /** 环境改造：累计未受到伤害的自身行动次数（受伤不清零，爆发后清零） */
+  quietTurns?: number
+  /** 环境改造：已爆发的次数，决定下次全场施加的层数 */
+  reformBursts?: number
+  /** 环境改造：上次自身行动之后受到过伤害（含被格挡） */
+  hurtSinceAction?: boolean
   /** 被偷取后的最大生命值；缺省取 def.maxHp */
   maxHpOverride?: number
   statuses: Record<string, number>
@@ -460,6 +484,8 @@ export type GameEvent =
   | { type: 'healed'; target: Side; amount: number; enemyIndex?: number }
   /** 战斗外玩家最大生命值增长（火堆扎根等）：播放全屏特效，不回血 */
   | { type: 'maxHpGained'; amount: number }
+  /** 战斗内玩家最大生命值上限被扣除（讹）：上限回落后当前生命同步压低 */
+  | { type: 'maxHpDrained'; amount: number; blocked: number }
   /** 战斗外玩家失去生命（事件代价 / 结果）：播放与回血对应的全屏受伤特效；战斗内扣血走 damageDealt */
   | { type: 'hpLost'; amount: number }
   | { type: 'statusTriggered'; target: Side; status: string; enemyIndex?: number }
@@ -481,6 +507,8 @@ export type GameEvent =
   | { type: 'enemySpawned'; enemyIndex: number }
   | { type: 'enemySplit'; enemyIndex: number; spawned: number[] }
   | { type: 'goldStolen'; amount: number; enemyIndex: number }
+  /** 手牌里的牌在回合结束时让玩家失去金币（欠条） */
+  | { type: 'goldLost'; amount: number }
   | { type: 'goldReturned'; amount: number }
   | { type: 'enemyFled'; enemyIndex: number }
   | { type: 'maxHpStolen'; amount: number; enemyIndex: number }

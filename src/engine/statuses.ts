@@ -64,6 +64,27 @@ export interface StatusDef {
   stunWhenCleared?: string
 }
 
+/** 回合开始扣血的持续伤害状态；环境 / 再生体 / 同化 / 环境改造按这些分子类（short 用于子类名，如「环境·灼」） */
+export const DOT_STATUSES = [
+  { id: 'burn', name: '灼伤', short: '灼' },
+  { id: 'poison', name: '中毒', short: '毒' },
+] as const
+const cap = (id: string) => id[0]!.toUpperCase() + id.slice(1)
+/** 环境·X：自身回合开始时给全场（含自身）施加 X */
+export const environId = (dot: string) => `environ${cap(dot)}`
+/** 再生体·X：自身的 X 触发时改为回血 */
+export const regrowId = (dot: string) => `regrow${cap(dot)}`
+/** 同化·X：有目标因 X 失去生命时获得力量 */
+export const assimilateId = (dot: string) => `assimilate${cap(dot)}`
+/** 感染·X：每段伤害让目标失去生命时，给目标施加 N 层 X */
+export const infectId = (dot: string) => `infect${cap(dot)}`
+export const isDot = (id: string) => DOT_STATUSES.some((d) => d.id === id)
+/** 环境改造·X：累计若干次行动之间没受伤，下次行动额外给全场施加 X，层数逐次递增 */
+export const reformId = (dot: string) => `reform${cap(dot)}`
+/** 环境改造：需要累计的未受伤行动次数、每次递增的层数（3 → 6 → 9…） */
+export const REFORM_TURNS = 3
+export const REFORM_STEP = 3
+
 /** 声明顺序即结算顺序，不要随意调换 */
 export const STATUSES: StatusDef[] = [
   {
@@ -350,6 +371,24 @@ export const STATUSES: StatusDef[] = [
     kind: 'buff',
     decay: 'turnEnd',
     decayAt: 'ownerStart',
+  },
+  {
+    id: 'swindle',
+    display: 'count',
+    name: '讹诈',
+    icon: '诈',
+    text: '攻击造成的伤害不扣生命，改为扣除对方的最大生命值上限；上限归零即死亡。上限在战斗结束后恢复，被压低的生命不会回来',
+    kind: 'buff',
+    decay: 'none',
+  },
+  {
+    id: 'extort',
+    display: 'count',
+    name: '讹夺',
+    icon: '讹',
+    text: '每次受到伤害，剥夺攻击者等量×N 的最大生命值上限，持续到战斗结束',
+    kind: 'buff',
+    decay: 'none',
   },
   {
     id: 'damageCap',
@@ -676,6 +715,61 @@ export const STATUSES: StatusDef[] = [
     text: '获得减益时，失去 1 层抗体，抵消这次减益',
     kind: 'buff',
     decay: 'condition',
+  },
+  // 环境 / 再生体 / 同化 / 环境改造：按持续伤害的种类分子类，新增种类只需加进 DOT_STATUSES
+  ...DOT_STATUSES.flatMap(({ id, name, short }): StatusDef[] => [
+    {
+      id: environId(id),
+      name: `环境·${short}`,
+      icon: '🌫️',
+      text: `自身回合开始时，给全场（含自身）施加 N 层${name}`,
+      kind: 'buff',
+      decay: 'none',
+    },
+    {
+      id: regrowId(id),
+      display: 'count',
+      name: `再生体·${short}`,
+      icon: '🌱',
+      text: `自身的${name}触发时，改为恢复等量生命`,
+      kind: 'buff',
+      decay: 'none',
+    },
+    {
+      id: reformId(id),
+      display: 'count',
+      name: `环境改造·${short}`,
+      icon: '🕯️',
+      text: `累计 ${REFORM_TURNS} 次行动之间未受到伤害（含被格挡），下次行动额外给全场（含自身）施加${name}，层数依次为 ${REFORM_STEP}、${REFORM_STEP * 2}、${REFORM_STEP * 3}…`,
+      kind: 'buff',
+      decay: 'none',
+    },
+    {
+      id: assimilateId(id),
+      display: 'count',
+      name: `同化·${short}`,
+      icon: '🧲',
+      text: `有目标因${name}失去生命时，获得 N 点力量`,
+      kind: 'buff',
+      decay: 'none',
+    },
+    {
+      id: infectId(id),
+      display: 'count',
+      name: `感染·${short}`,
+      icon: '🦠',
+      text: `造成伤害使目标失去生命时，给目标施加 N 层${name}（每段各算一次）`,
+      kind: 'buff',
+      decay: 'none',
+    },
+  ]),
+  {
+    id: 'barricade',
+    name: '壁垒',
+    icon: '🏯',
+    text: '开战时获得 N 点格挡；格挡不会在回合开始时消失',
+    kind: 'buff',
+    decay: 'none',
   },
   {
     id: 'shellInstinct',

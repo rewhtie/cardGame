@@ -58,4 +58,12 @@ export const colorlessBlue: Card[] = [
     .applyStatus('freeAttackEachTurn', 1)
     .reward()
     .upgrade((u) => u.cost(0)),
+  Card.blue('unknownFormula', '未知公式')
+    .icon('card-unknown-formula')
+    .cost(1)
+    .targetSelf()
+    .recycleAll()
+    .exhaust()
+    .reward()
+    .upgrade((u) => u.recycleAll(true)),
 ]

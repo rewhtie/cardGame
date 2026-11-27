@@ -9,14 +9,6 @@ export const warriorGold: Card[] = [
     .exhaust()
     .reward()
     .upgrade((u) => u.damage(32)),
-  Card.gold('infernoSlash', '猛烈')
-    .icon('☄️')
-    .cost(2)
-    .targetEnemy()
-    .damage(16)
-    .applyStatus('vulnerable', 2, 'target')
-    .reward()
-    .upgrade((u) => u.damage(20).applyStatus('vulnerable', 3, 'target')),
   Card.gold('annihilate', '湮灭')
     .icon('🌋')
     .cost(3)
@@ -33,22 +25,6 @@ export const warriorGold: Card[] = [
     .damageHits(2, 4)
     .reward()
     .upgrade((u) => u.applyStatus('gash', 4, 'allEnemies').damageHits(2, 4)),
-  Card.gold('dash', '疾跑')
-    .icon('💨')
-    .cost(0)
-    .targetSelf()
-    .exhaust()
-    .draw(2)
-    .starter(1)
-    .upgrade((u) => u.draw(3)),
-  Card.gold('surge', '能量涌动')
-    .icon('⚡')
-    .cost(0)
-    .targetSelf()
-    .gainEnergy(2)
-    .exhaust()
-    .reward()
-    .upgrade((u) => u.gainEnergy(3)),
   Card.gold('phoenix', '涅槃')
     .icon('🔥')
     .cost(2)
@@ -75,21 +51,6 @@ export const warriorGold: Card[] = [
     .applyStatus('regen', 2)
     .reward()
     .upgrade((u) => u.block(7).applyStatus('regen', 4)),
-  Card.gold('inflame', '燃烧')
-    .icon('🔥')
-    .cost(1)
-    .power()
-    .applyStatus('strength', 2)
-    .reward()
-    .upgrade((u) => u.applyStatus('strength', 3)),
-  // 升级：降费
-  Card.gold('footwork', '灵巧步法')
-    .icon('🦶')
-    .cost(1)
-    .power()
-    .applyStatus('dexterity', 2)
-    .reward()
-    .upgrade((u) => u.cost(1).applyStatus('dexterity', 3)),
   Card.gold('ironBody', '钢铁之躯')
     .icon('🦾')
     .cost(1)
@@ -97,21 +58,6 @@ export const warriorGold: Card[] = [
     .applyStatus('metallicize', 5)
     .reward()
     .upgrade((u) => u.applyStatus('metallicize', 8)),
-  Card.gold('thornArmor', '荆棘护甲')
-    .icon('🌵')
-    .cost(1)
-    .power()
-    .applyStatus('thorns', 2)
-    .reward()
-    .upgrade((u) => u.applyStatus('thorns', 3)),
-  Card.gold('warFury', '战意')
-    .icon('😤')
-    .cost(1)
-    .power()
-    .applyStatus('strength', 1)
-    .applyStatus('dexterity', 1)
-    .reward()
-    .upgrade((u) => u.applyStatus('strength', 2).applyStatus('dexterity', 2)),
   Card.gold('titan', '不顾一切')
     .icon('🗿')
     .cost(2)
@@ -148,7 +94,7 @@ export const warriorGold: Card[] = [
     .icon('🧥')
     .cost(1)
     .targetSelf()
-    .applyStatus('incorporeal', 1)
+    .applyStatus('incorporeal', 1, 'self', true)
     .exhaust()
     .reward()
     .upgrade((u) => u.retain()),
@@ -187,15 +133,6 @@ export const warriorGold: Card[] = [
     .heal(4)
     .reward()
     .upgrade((u) => u.heal(6)),
-  Card.gold('steelNerve', '退缩')
-    .icon('🔩')
-    .cost(1)
-    .targetSelf()
-    .exhaust()
-    .block(8)
-    .gainEnergy(1)
-    .reward()
-    .upgrade((u) => u.block(11).gainEnergy(1)),
   Card.gold('regroup', '早有准备')
     .icon('🌬️')
     .cost(0)

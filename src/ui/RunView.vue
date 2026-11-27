@@ -65,6 +65,10 @@ const hudHp = computed(() =>
     ? Math.max(0, props.run.battle.player.hp + lag.playerHp)
     : props.run.player.hp,
 )
+/** 战斗中显示战斗内的上限（讹会临时扣除），战斗外显示整局上限 */
+const hudMaxHp = computed(() =>
+  props.run.screen === 'battle' && props.run.battle ? props.run.battle.player.maxHp : props.run.player.maxHp,
+)
 /** 战斗中的玩家回合才能使用药水 */
 const canUsePotion = computed(
   () => props.run.screen === 'battle' && props.run.battle?.phase === 'player',
@@ -296,7 +300,7 @@ watch(fxBatch, (b) => {
     <RunHud
       v-if="showHud"
       :hp="hudHp"
-      :max-hp="run.player.maxHp"
+      :max-hp="hudMaxHp"
       :gold="run.screen === 'battle' && run.battle ? run.battle.gold : run.gold"
       :potions="run.potions"
       :relics="run.relics"

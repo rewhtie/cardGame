@@ -282,7 +282,7 @@ function toggleAddCards(it: Extract<ActionSpec, { type: 'attack' }>) {
 function describe(it: ActionSpec): string {
   switch (it.type) {
     case 'attack':
-      return `攻击 ${it.damage}${(it.hits ?? 1) > 1 ? `×${it.hits}` : ''}${it.addCards ? `，塞 ${it.addCards.count} 张 ${it.addCards.cardId}` : ''}`
+      return `攻击 ${it.damage}${(it.hits ?? 1) > 1 ? `×${it.hits}` : ''}${it.addCards ? `，塞 ${it.addCards.count} 张 ${it.addCards.cardId}${it.addCards.to === 'draw' ? '到抽牌堆' : ''}` : ''}`
     case 'defend':
       return `${it.target === 'allAllies' ? '自身与队友各' : it.target === 'selfAndAlly' ? '自身与相邻队友各' : ''}防御 ${it.block}`
     case 'heal':
@@ -296,7 +296,7 @@ function describe(it: ActionSpec): string {
     case 'revive':
       return '复活符合条件的同族尸体，不推进普通循环'
     case 'debuff':
-      return `给你 ${it.status} ×${it.stacks}`
+      return `${it.target === 'all' ? '全场' : '给你'} ${it.status} ×${it.stacks}`
     case 'buff':
       return `${it.target === 'selfAndAlly' ? '自身与相邻队友' : '自身'} ${it.status} ×${it.stacks}${it.untilNextAction ? '（到下次行动前）' : ''}`
     case 'addCards':
@@ -588,6 +588,7 @@ function revert() {
               <template v-else-if="a.type === 'debuff' || a.type === 'buff'">
                 <input v-model="a.status" class="ed-ctl ed-id" placeholder="状态 id，如 weak" />
                 <label class="ed-inline">层数 <input v-model.number="a.stacks" type="number" class="ed-ctl ed-num" /></label>
+                <select v-if="a.type === 'debuff'" v-model="a.target" class="ed-ctl"><option :value="undefined">只给玩家（默认）</option><option value="all">全场（含敌方自己）</option></select>
                 <template v-if="a.type === 'buff'">
                   <select v-model="a.target" class="ed-ctl"><option :value="undefined">自身（默认）</option><option value="self">自身</option><option value="selfAndAlly">自身与相邻队友</option></select>
                   <label class="ed-inline"><input type="checkbox" :checked="!!a.untilNextAction" @change="a.untilNextAction = ($event.target as HTMLInputElement).checked || undefined" /> 只到下次行动前</label>

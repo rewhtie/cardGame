@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { toRaw } from 'vue'
-import { STATUSES } from '@/engine/statuses'
+import { STATUSES, statusById } from '@/engine/statuses'
 import { cards } from '@/data/cards'
 import type { Effect } from '@/engine/types'
 
@@ -35,6 +35,9 @@ const EFFECT_TYPES: { value: Effect['type']; label: string }[] = [
   { value: 'exhaustCards', label: '🔥 消耗指定牌堆中的牌（可限定类型 / 数量）' },
   { value: 'redraw', label: '🔄 弃手牌再抽' },
   { value: 'reshuffle', label: '🔀 弃牌堆洗入抽牌堆' },
+  { value: 'dumpDraw', label: '🗑️ 抽牌堆置入弃牌堆' },
+  { value: 'swapPiles', label: '🔄 抽牌堆与弃牌堆互换' },
+  { value: 'recycleAll', label: '♻️ 所有牌洗入抽牌堆' },
   { value: 'blockByIntent', label: '🛡️ 按目标攻击意图获得格挡' },
   { value: 'goldIfKill', label: '💰 击杀目标获得金币' },
   { value: 'gainPotion', label: '🧪 获得随机药水' },
@@ -112,6 +115,9 @@ function newEffect(type: Effect['type']): Effect {
     case 'spreadParasite':
     case 'purgeSelfBuff':
     case 'reshuffle':
+    case 'dumpDraw':
+    case 'swapPiles':
+    case 'recycleAll':
     case 'blockByIntent':
     case 'lifeOverload':
     case 'mentalOverload':
@@ -374,6 +380,13 @@ const move = (i: number, d: -1 | 1) => {
         <label v-if="eff.to === 'self' && eff.stacks > 0" class="fx-check" title="层数在玩家回合结束时失去">
           <input v-model="eff.temp" type="checkbox" /> 临时（回合结束失去）
         </label>
+        <label
+          v-if="eff.to === 'self' && eff.stacks > 0 && !eff.temp && statusById[eff.status]?.display === 'count' && statusById[eff.status]?.kind === 'buff'"
+          class="fx-check"
+          title="卡面写成「获得 N 层X」，不展开状态说明"
+        >
+          <input v-model="eff.asStacks" type="checkbox" /> 按层数显示
+        </label>
       </template>
 
       <template v-else-if="eff.type === 'woundStatus'">
@@ -492,7 +505,10 @@ const move = (i: number, d: -1 | 1) => {
         <input v-model.number="eff.gold" type="number" min="0" class="fx-ctl fx-num" />
       </label>
 
-      <span v-else-if="eff.type === 'reshuffle' || eff.type === 'blockByIntent' || eff.type === 'lifeOverload' || eff.type === 'mentalOverload' || eff.type === 'gainPotion' || eff.type === 'playTop' || eff.type === 'convertCorpse' || eff.type === 'exhaustStatusCard' || eff.type === 'parasiteBurst' || eff.type === 'spreadParasite' || eff.type === 'purgeSelfBuff' || eff.type === 'meltBlock' || eff.type === 'loseBlock' || eff.type === 'blockFromDamage'" class="fx-empty">无参数</span>
+      <label v-else-if="eff.type === 'recycleAll'" class="fx-check">
+        <input v-model="eff.topdeck" type="checkbox" /> 之后可选 1 张置于抽牌堆顶
+      </label>
+      <span v-else-if="eff.type === 'reshuffle' || eff.type === 'dumpDraw' || eff.type === 'swapPiles' || eff.type === 'blockByIntent' || eff.type === 'lifeOverload' || eff.type === 'mentalOverload' || eff.type === 'gainPotion' || eff.type === 'playTop' || eff.type === 'convertCorpse' || eff.type === 'exhaustStatusCard' || eff.type === 'parasiteBurst' || eff.type === 'spreadParasite' || eff.type === 'purgeSelfBuff' || eff.type === 'meltBlock' || eff.type === 'loseBlock' || eff.type === 'blockFromDamage'" class="fx-empty">无参数</span>
 
       <template v-else-if="eff.type === 'devourParasite'">
         <label class="fx-field">

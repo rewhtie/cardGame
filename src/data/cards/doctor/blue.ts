@@ -177,4 +177,12 @@ export const doctorBlue: Card[] = [
     .damageByWounds(3, 1)
     .reward()
     .upgrade((u) => u.damageByWounds(3, 2)),
+  Card.blue('reversal', '逆转')
+    .icon('card-reversal')
+    .cost(1)
+    .targetSelf()
+    .swapPiles()
+    .exhaust()
+    .reward()
+    .upgrade((u) => u.noExhaust()),
 ]

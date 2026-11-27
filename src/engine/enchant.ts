@@ -228,6 +228,9 @@ function bumpEffect(e: Effect, growth: number): Effect {
     case 'choose':
     case 'redraw':
     case 'reshuffle':
+    case 'dumpDraw':
+    case 'swapPiles':
+    case 'recycleAll':
     case 'exhaustCards':
     case 'blockByIntent':
     case 'lifeOverload':
@@ -303,6 +306,9 @@ function upgradeEffect(e: Effect): Effect {
     case 'choose':
     case 'redraw':
     case 'reshuffle':
+    case 'dumpDraw':
+    case 'swapPiles':
+    case 'recycleAll':
     case 'exhaustCards':
     case 'blockByIntent':
     case 'lifeOverload':
@@ -337,7 +343,7 @@ const effectNumber = (e: Effect) =>
           ? e.per
           : e.type === 'multiplyStatus'
             ? e.factor
-            : e.type === 'convertCorpse' || e.type === 'exhaustStatusCard' || e.type === 'choose' || e.type === 'redraw' || e.type === 'reshuffle' || e.type === 'exhaustCards' || e.type === 'blockByIntent' || e.type === 'lifeOverload' || e.type === 'mentalOverload' || e.type === 'goldIfKill' || e.type === 'gainPotion' || e.type === 'playTop' || e.type === 'parasiteBurst' || e.type === 'spreadParasite' || e.type === 'meltBlock' || e.type === 'loseBlock' || e.type === 'blockFromDamage' || e.type === 'overdraft' || e.type === 'addCard' || e.type === 'penalty' || e.type === 'parasiteStatus' || e.type === 'purgeSelfBuff'
+            : e.type === 'convertCorpse' || e.type === 'exhaustStatusCard' || e.type === 'choose' || e.type === 'redraw' || e.type === 'reshuffle' || e.type === 'dumpDraw' || e.type === 'swapPiles' || e.type === 'recycleAll' || e.type === 'exhaustCards' || e.type === 'blockByIntent' || e.type === 'lifeOverload' || e.type === 'mentalOverload' || e.type === 'goldIfKill' || e.type === 'gainPotion' || e.type === 'playTop' || e.type === 'parasiteBurst' || e.type === 'spreadParasite' || e.type === 'meltBlock' || e.type === 'loseBlock' || e.type === 'blockFromDamage' || e.type === 'overdraft' || e.type === 'addCard' || e.type === 'penalty' || e.type === 'parasiteStatus' || e.type === 'purgeSelfBuff'
               ? 0
               : e.type === 'devourParasite'
                 ? e.per

@@ -88,7 +88,10 @@ export function sfxSlotsForEvent(
     case 'enemyFled':
       return ['battle.enemy.flee']
     case 'goldStolen':
+    case 'goldLost':
       return ['battle.gold.stolen']
+    case 'maxHpDrained':
+      return e.amount > 0 ? ['battle.damage.player'] : e.blocked > 0 ? ['battle.damage.blocked'] : []
     case 'goldReturned':
       return ['battle.gold.returned']
     case 'battleEnded':

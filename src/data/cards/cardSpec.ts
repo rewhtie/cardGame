@@ -42,6 +42,8 @@ export interface CardSpec {
   unplayable: boolean
   mustPlayFirst?: boolean
   endTurnLoseHp: number
+  /** 回合结束时若在手牌中，失去 N 金币；缺省 0 */
+  endTurnLoseGold?: number
   /** 抽到时失去能量；缺省 0 */
   drawLoseEnergy?: number
   endTurnReplicate?: boolean

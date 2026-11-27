@@ -442,7 +442,7 @@ function revert(e: Entry) {
           <div class="ed-checks">
             <label><input v-model="current.spec.exhaust" type="checkbox" /> 消耗（打出后移出本场战斗）</label>
             <label><input v-model="current.spec.oneShot" type="checkbox" /> 一次性（打出后从本局牌组永久移除这一张）</label>
-            <label><input v-model="current.spec.ethereal" type="checkbox" /> 虚无（回合结束时还在手牌中则消耗）</label>
+            <label><input v-model="current.spec.ethereal" type="checkbox" /> 虚无</label>
             <label><input v-model="current.spec.retain" type="checkbox" /> 保留（回合结束时留在手牌）</label>
             <label><input v-model="current.spec.reward" type="checkbox" :disabled="!DEV" /> 加入奖励卡池</label>
             <label><input v-model="current.spec.unplayable" type="checkbox" /> 无法打出</label>
@@ -469,6 +469,10 @@ function revert(e: Entry) {
             <label class="inline">
               回合结束时失去生命
               <input v-model.number="current.spec.endTurnLoseHp" type="number" min="0" class="ed-ctl ed-mini" />
+            </label>
+            <label class="inline">
+              回合结束时失去金币
+              <input v-model.number="current.spec.endTurnLoseGold" type="number" min="0" class="ed-ctl ed-mini" />
             </label>
             <label class="inline">
               抽到时失去能量

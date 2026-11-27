@@ -1,5 +1,5 @@
 import type { EnemyState, Intent } from './types'
-import { STATUSES } from './statuses'
+import { DOT_STATUSES, REFORM_STEP, REFORM_TURNS, reformId, STATUSES } from './statuses'
 
 export function lifeShareTarget(enemy: EnemyState, enemies: readonly EnemyState[]): EnemyState | undefined {
   return enemies.filter((e) => e !== enemy && e.hp > 0 && !e.fled)
@@ -43,6 +43,11 @@ export function regroupRatio(enemy: EnemyState, enemies: readonly EnemyState[]):
 export const SHELL_THORNS = 5
 export const SHELL_BLOCK = 20
 
+/** 环境改造：连续若干次行动之间没受伤，下次行动额外获得对应光环 */
+/** 身上带着的环境改造对应的持续伤害种类 */
+export const reformDots = (e: EnemyState) => DOT_STATUSES.filter((d) => (e.statuses[reformId(d.id)] ?? 0) > 0)
+export const reformReady = (e: EnemyState) => reformDots(e).length > 0 && (e.quietTurns ?? 0) >= REFORM_TURNS
+
 export function currentIntent(enemy: EnemyState, enemies: readonly EnemyState[] = []): Intent | undefined {
   if (enemy.pendingExplosion) return { type: 'explode', damage: enemy.pendingExplosion.damage }
   const ratio = enemy.hp > 0 ? regroupRatio(enemy, enemies) : undefined
@@ -58,6 +63,14 @@ export function currentIntent(enemy: EnemyState, enemies: readonly EnemyState[] 
     ...((enemy.turns ?? 0) % 2 === 1 ? enemy.def.evenTurnActions ?? [] : []),
     ...(enemy.strikePending && enemy.def.deathStrike !== undefined
       ? [{ type: 'deathStrike' as const, damage: enemy.def.deathStrike }]
+      : []),
+    ...(reformReady(enemy)
+      ? reformDots(enemy).map((d) => ({
+          type: 'debuff' as const,
+          status: d.id,
+          stacks: REFORM_STEP * ((enemy.reformBursts ?? 0) + 1),
+          target: 'all' as const,
+        }))
       : []),
   ]
   return extra.length ? { ...intent, also: [...(intent.also ?? []), ...extra] } : intent

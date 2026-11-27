@@ -44,9 +44,9 @@ import { growCard, growthPlays, progressOf, rawId, resolveCards, toInstanceIds }
 import { POTION_RULES } from './potions'
 import { DARK_CARVING_ID, fireRelics, isCarved, modifyEffect, relicMaxEnergy, STIGMA_ID } from './relics'
 import { shuffle } from './rng'
-import { adjacentAlly, attackBonusAt, currentIntent, intentIndexAt, lifeShareTarget, priorityLifeShare, revivalTarget } from './intents'
+import { adjacentAlly, attackBonusAt, currentIntent, intentIndexAt, reformDots, reformReady, lifeShareTarget, priorityLifeShare, revivalTarget } from './intents'
 import { cardPlayBlock, cardTypePlayBlock } from './cardRules'
-import { calcBlock, STATUSES, statusById } from './statuses'
+import { calcBlock, DOT_STATUSES, environId, STATUSES, statusById } from './statuses'
 import { enemyAttack, hasDamage } from './blades'
 import { afterPlay, baseCost, playCost, SWORD_MANUAL } from './swordSaint'
 import type { Action, BattleConfig, BattleState, CardDef, DispatchResult, Effect, GameEvent, IntentAction, Side } from './types'
@@ -63,7 +63,7 @@ function startPlayerTurn(s: BattleState, events: GameEvent[]) {
   s.turnSkills = 0
   s.turnDiscarded = false
   delete s.discarded
-  if ((s.player.statuses.steady ?? 0) <= 0) s.player.block = 0
+  if ((s.player.statuses.steady ?? 0) <= 0 && (s.player.statuses.barricade ?? 0) <= 0) s.player.block = 0
   const energyDown = s.player.statuses.energyDown ?? 0
   const drawDown = s.player.statuses.drawDown ?? 0
   // 蓄能 / 备牌（松弛）：与能量不足 / 抽牌受限相抵
@@ -104,6 +104,13 @@ function turnStartPassives(s: BattleState, side: 'player' | 'enemy', idx: number
   if (beak > 0) {
     const wounds = s.discardPile.filter((c) => c === 'wound').length
     addStatus(s, side, idx, 'strength', Math.floor(wounds / 3) * beak, events)
+  }
+  // 环境·X：给全场（玩家与所有存活敌人，含自身）施加 X
+  for (const { id } of DOT_STATUSES) {
+    const n = st[environId(id)] ?? 0
+    if (n <= 0) continue
+    addStatus(s, 'player', 0, id, n, events)
+    s.enemies.forEach((e, i) => isAlive(e) && addStatus(s, 'enemy', i, id, n, events))
   }
   const body = st.ancientBody ?? 0
   if (body > 0) addStatus(s, side, idx, 'thorns', Math.floor(parasiteTotal(s) / 4) * body, events)
@@ -164,7 +171,7 @@ export function createBattle(config: BattleConfig): DispatchResult {
     enemies: (config.enemies ?? (config.enemy ? [config.enemy] : [])).map((def) => ({
       def,
       hp: def.maxHp,
-      block: 0,
+      block: def.startStatuses?.barricade ?? 0,
       intentIndex: 0,
       statuses: { ...def.startStatuses },
     })),
@@ -682,6 +689,10 @@ function resolvePending(state: BattleState, picks: number[]): DispatchResult {
         events.push({ type: 'cardDrawn', cardId: id })
       }
     }
+  } else if (p.kind === 'topdeck') {
+    if (picks.length > 1 || picks.some((i) => i >= p.cards.length)) return invalid(state, '最多选择一张牌')
+    const k = picks.length ? p.slots[picks[0]!]! : -1
+    if (k >= 0 && s.drawPile[k] === p.cards[picks[0]!]) s.drawPile.unshift(...s.drawPile.splice(k, 1))
   } else if (p.kind === 'scry') {
     if (picks.some((i) => i >= p.cards.length)) return invalid(state, '选择无效')
     const gone = new Set(picks)
@@ -803,10 +814,21 @@ function endTurn(state: BattleState): DispatchResult {
   delete s.discovered
 
   for (const id of s.hand) {
-    const lose = s.cards[id]?.endTurnLoseHp
-    if (!lose) continue
-    events.push({ type: 'cardTriggered', cardId: id })
-    loseHp(s, 'player', 0, lose, events)
+    const card = s.cards[id]
+    const lose = card?.endTurnLoseHp
+    if (lose) {
+      events.push({ type: 'cardTriggered', cardId: id })
+      loseHp(s, 'player', 0, lose, events)
+    }
+    const gold = card?.endTurnLoseGold
+    if (gold) {
+      const amount = Math.min(s.gold, gold)
+      if (amount > 0) {
+        events.push({ type: 'cardTriggered', cardId: id })
+        s.gold -= amount
+        events.push({ type: 'goldLost', amount })
+      }
+    }
   }
   for (const id of [...s.hand]) {
     if (s.cards[id]?.endTurnReplicate) {
@@ -874,7 +896,7 @@ function endTurn(state: BattleState): DispatchResult {
     }
     turnStartPassives(s, 'enemy', enemyIndex, events)
   })
-  s.enemies.forEach((enemy) => { if ((enemy.statuses.steady ?? 0) <= 0) enemy.block = 0 })
+  s.enemies.forEach((enemy) => { if ((enemy.statuses.steady ?? 0) <= 0 && (enemy.statuses.barricade ?? 0) <= 0) enemy.block = 0 })
   const actionOrder = s.enemies.map((enemy, enemyIndex) => ({ enemy, enemyIndex }))
     .sort((a, b) => (b.enemy.def.actionPriority ?? 0) - (a.enemy.def.actionPriority ?? 0))
   actionOrder.forEach(({ enemy, enemyIndex }) => {
@@ -915,6 +937,7 @@ function endTurn(state: BattleState): DispatchResult {
     const sharingPriority = priorityLifeShare(enemy, s.enemies) || !!revivalTarget(enemy, s.enemies) || !!enemy.shellPending
     const shelling = !!enemy.shellPending && !priorityLifeShare(enemy, s.enemies) && !revivalTarget(enemy, s.enemies)
     const intent = currentIntent(enemy, s.enemies)
+    const reformed = reformReady(enemy)
     if (!intent) return
     if (shelling) delete enemy.shellPending
     events.push({ type: 'enemyActed', intent, enemyIndex })
@@ -927,7 +950,8 @@ function endTurn(state: BattleState): DispatchResult {
     switch (intent.type) {
       case 'attack': {
         const hits = Math.max(1, intent.hits ?? 1)
-        const hpBefore = s.player.hp
+        // 讹诈扣上限也算"造成损伤"，完美防御 / 舍身按生命 + 上限的变化一起判断
+        const hpBefore = s.player.hp + s.player.maxHp
         for (let h = 0; h < hits && s.player.hp > 0 && isAlive(enemy) && enemy.def === actingDef; h++) {
           const base = intent.damage + attackBonusAt(enemy.def, enemy.turns ?? 0)
           // 传说中的长枪：敌人带着也一样，出手前剥掉玩家一个增益，自己本回合获得等量英勇
@@ -946,13 +970,17 @@ function endTurn(state: BattleState): DispatchResult {
         }
         // 完美防御：这次攻击（所有段）没有造成生命损伤（含伤害为 0），攻击者晕眩一回合
         // 舍身（敌人自带）与完美防御（玩家身上）都以此为条件
-        const noHpLoss = s.player.hp >= hpBefore
+        const noHpLoss = s.player.hp + s.player.maxHp >= hpBefore
         const guardStun = enemy.statuses.carapace ? 1 : 0
         const stun = Math.max(noHpLoss ? Math.max(guardStun, Math.min(1, s.player.statuses.perfectGuard ?? 0)) : 0, intent.selfStun ?? 0)
         if (stun > 0) {
           addStatus(s, 'enemy', enemyIndex, 'stunned', intent.selfStun ? Math.max(0, stun - (enemy.statuses.stunned ?? 0)) : stun, events)
         }
-        if (intent.addCards) addCardsToDiscard(s, intent.addCards.cardId, intent.addCards.count, events)
+        if (intent.addCards) {
+          if (intent.addCards.to === 'draw')
+            addCardsToPile(s, intent.addCards.cardId, intent.addCards.count, events, 'draw')
+          else addCardsToDiscard(s, intent.addCards.cardId, intent.addCards.count, events)
+        }
         break
       }
       case 'defend':
@@ -1028,6 +1056,8 @@ function endTurn(state: BattleState): DispatchResult {
       }
       case 'debuff':
         addStatus(s, 'player', 0, intent.status, intent.stacks, events)
+        if (intent.target === 'all')
+          s.enemies.forEach((e, i) => isAlive(e) && addStatus(s, 'enemy', i, intent.status, intent.stacks, events))
         break
       case 'buff':
         for (const index of [enemyIndex, intent.target === 'selfAndAlly' ? adjacentAlly(s.enemies, enemyIndex) : -1]) {
@@ -1062,6 +1092,14 @@ function endTurn(state: BattleState): DispatchResult {
     }
     }
     if (isAlive(enemy)) runTiming(s, 'enemyEnd', events, enemyIndex)
+    // 环境改造：这次行动前没受伤就累计一次（受伤不清零）；爆发后清零，下次爆发层数递增
+    if (reformDots(enemy).length > 0) {
+      if (reformed) {
+        enemy.quietTurns = 0
+        enemy.reformBursts = (enemy.reformBursts ?? 0) + 1
+      } else if (!enemy.hurtSinceAction) enemy.quietTurns = (enemy.quietTurns ?? 0) + 1
+    }
+    enemy.hurtSinceAction = false
     if (isAlive(enemy) && enemy.def === actingDef && !sharingPriority) {
       enemy.turns = (enemy.turns ?? 0) + 1
       enemy.intentIndex = intentIndexAt(enemy.def, enemy.turns)

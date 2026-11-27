@@ -146,18 +146,18 @@ describe('钢铁之躯 (ironBody)', () => {
   })
 })
 
-describe('荆棘护甲 (thornArmor)', () => {
-  const T = stacksOf('thornArmor', 'thorns')
+describe('刺甲 (spikeShell)', () => {
+  const T = stacksOf('spikeShell', 'thorns')
   it('被攻击时反弹荆棘层数的伤害给史莱姆', () => {
-    const s = playCard(setupScenario({ hand: ['thornArmor'] }), 'thornArmor').state
+    const s = playCard(setupScenario({ hand: ['spikeShell'] }), 'spikeShell').state
     const { state, events } = dispatch(s, { type: 'endTurn' })
     expect(state.enemies[0]!.hp).toBe(40 - T)
     expect(events).toContainEqual({ type: 'statusTriggered', target: 'player', status: 'thorns' })
   })
 
   it('攻击被完全格挡时也会反弹', () => {
-    const s = setupScenario({ hand: ['thornArmor', 'defend', 'defend'], energy: 3 })
-    const after = playSequence(s, ['thornArmor', 'defend', 'defend']).state
+    const s = setupScenario({ hand: ['spikeShell', 'defend', 'defend'], energy: 3 })
+    const after = playSequence(s, ['spikeShell', 'defend', 'defend']).state
     const { state } = dispatch(after, { type: 'endTurn' })
     // 两张防御共 10 点格挡，完全挡下史莱姆的 8 点攻击
     expect(state.player.hp).toBe(80)
@@ -165,7 +165,7 @@ describe('荆棘护甲 (thornArmor)', () => {
   })
 
   it('敌人不攻击的回合不触发（史莱姆第二回合在防御）', () => {
-    let s = playCard(setupScenario({ hand: ['thornArmor'] }), 'thornArmor').state
+    let s = playCard(setupScenario({ hand: ['spikeShell'] }), 'spikeShell').state
     s = dispatch(s, { type: 'endTurn' }).state
     const hpAfterFirst = s.enemies[0]!.hp
     s = dispatch(s, { type: 'endTurn' }).state
@@ -173,8 +173,8 @@ describe('荆棘护甲 (thornArmor)', () => {
   })
 
   it('玩家自己打出的攻击不会触发自己的荆棘', () => {
-    const s = setupScenario({ hand: ['thornArmor', 'strike'], energy: 3 })
-    const { state } = playSequence(s, ['thornArmor', 'strike'])
+    const s = setupScenario({ hand: ['spikeShell', 'strike'], energy: 3 })
+    const { state } = playSequence(s, ['spikeShell', 'strike'])
     expect(state.player.hp).toBe(80)
     expect(state.enemies[0]!.hp).toBe(40 - 6)
   })

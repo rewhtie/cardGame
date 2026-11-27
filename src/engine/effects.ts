@@ -4,10 +4,15 @@ import { POTION_RULES } from './potions'
 import { attackerOf, attackMods, attacksThisTurn, enemyAttack } from './blades'
 import { fireRelics, relicKeepsWounds } from './relics'
 import {
+  assimilateId,
   calcAttack,
   calcBlock,
   capHpLoss,
   decayTiming,
+  DOT_STATUSES,
+  infectId,
+  isDot,
+  regrowId,
   STATUSES,
   statusById,
   triggerTiming,
@@ -134,7 +139,7 @@ export function spawnEnemy(
   s.enemies.push({
     def,
     hp: hp ?? def.maxHp,
-    block: 0,
+    block: def.startStatuses?.barricade ?? 0,
     intentIndex: 0,
     statuses: { ...def.startStatuses },
     vanishOnDeath: true,
@@ -336,6 +341,18 @@ export interface DamageOpts {
 const statusesOf = (s: BattleState, side: Side, enemyIndex = 0) =>
   side === 'player' ? s.player.statuses : s.enemies[enemyIndex]?.statuses
 
+/**
+ * 扣除玩家最大生命值上限（讹的攻击 / 讹夺）。当前生命超出的部分同步压低；上限扣到 0 时生命也归 0，战斗失败。
+ * 只改战斗内的 maxHp，整局的最大生命由 run 自己保存，战斗结束后上限恢复，但被压低的当前生命不会回来。
+ */
+export function drainPlayerMaxHp(s: BattleState, amount: number): number {
+  const lost = Math.min(Math.max(0, Math.floor(amount)), Math.max(0, s.player.maxHp))
+  if (lost <= 0) return 0
+  s.player.maxHp -= lost
+  s.player.hp = Math.min(s.player.hp, s.player.maxHp)
+  return lost
+}
+
 /** target 为 'enemy' 时用 enemyIndex 指定是哪一只 */
 export function applyDamage(
   s: BattleState,
@@ -362,7 +379,9 @@ export function applyDamage(
   const hurt = target === 'player' && amount > 0
   const blocked = blade.pierce ? 0 : Math.min(t.block, amount)
   t.block -= blocked
-  let hpLost = Math.min(t.hp, capHpLoss(t.statuses, amount - blocked))
+  // 讹诈：攻击者带着它时，穿过格挡的伤害不扣生命，改扣玩家的最大生命值上限
+  const swindle = target === 'player' && (attacker?.swindle ?? 0) > 0
+  let hpLost = swindle ? 0 : Math.min(t.hp, capHpLoss(t.statuses, amount - blocked))
   if (target === 'enemy') hpLost = shellAbsorb(s, enemyIndex, hpLost, events)
   t.hp -= hpLost
   // 以牙还牙：敌方回合受到的每次攻击，按层数 × 100% 把伤害反弹给攻击者，不消耗层数
@@ -380,6 +399,7 @@ export function applyDamage(
   // 飞行：先按减伤结算这一段，再因受到攻击失去 1 层
   if (opts.source && opts.source.side !== target) loseStatusStacks(s, target, enemyIndex, 'flight', 1, events)
   if (target === 'enemy' && opts.source?.side === 'player') s.enemies[enemyIndex]!.struck = true
+  if (target === 'enemy' && hpLost + blocked > 0) s.enemies[enemyIndex]!.hurtSinceAction = true
   if (target === 'enemy' && hpLost > 0) changeEnemyPhase(s, enemyIndex, events)
   if (target === 'enemy' && hpLost > 0 && t.hp <= 0) {
     // 斩杀：致命一击来自玩家自己的伤害（有来源），中毒 / 反伤 / 遗物等无来源伤害不算
@@ -397,13 +417,18 @@ export function applyDamage(
     // 伤口滋生：每次受伤往抽牌堆随机位置塞 N 张伤口
     addCardsToPile(s, WOUND, t.statuses.woundSpawn!, events, 'draw', target)
   }
-  events.push({
-    type: 'damageDealt',
-    target,
-    amount: hpLost,
-    blocked,
-    ...(target === 'enemy' ? { enemyIndex } : {}),
-  })
+  if (swindle) {
+    const taken = drainPlayerMaxHp(s, capHpLoss(t.statuses, amount - blocked))
+    events.push({ type: 'maxHpDrained', amount: taken, blocked })
+  } else {
+    events.push({
+      type: 'damageDealt',
+      target,
+      amount: hpLost,
+      blocked,
+      ...(target === 'enemy' ? { enemyIndex } : {}),
+    })
+  }
   if (target === 'enemy' && hpLost > 0 && t.hp <= 0) onEnemyDeath(s, enemyIndex, events)
   if (target === 'enemy') legendVestAdd(s, hpLost + blocked, events)
 
@@ -420,7 +445,23 @@ export function applyDamage(
         events,
       )
   }
+  // 感染·X：出手方每段伤害让目标失去生命，给目标施加 N 层 X（玩家、敌人通用）
+  if (src && attacker && hpLost > 0 && t.hp > 0) {
+    for (const { id } of DOT_STATUSES) {
+      const n = attacker[infectId(id)] ?? 0
+      if (n <= 0) continue
+      events.push({ type: 'statusTriggered', target: src.side, status: infectId(id), ...(src.side === 'enemy' ? { enemyIndex: src.enemyIndex ?? 0 } : {}) })
+      addStatus(s, target, enemyIndex, id, n, events)
+    }
+  }
   if (target === 'enemy' && src?.side === 'player') {
+    // 讹夺：受到伤害就把攻击者的最大生命值上限夺走同等数值，持续到战斗结束
+    const extort = t.statuses.extort ?? 0
+    if (extort > 0 && hpLost > 0) {
+      events.push({ type: 'statusTriggered', target, status: 'extort', enemyIndex })
+      const taken = drainPlayerMaxHp(s, hpLost * extort)
+      if (taken > 0) events.push({ type: 'maxHpDrained', amount: taken, blocked: 0 })
+    }
     // 寄生种子：被玩家攻击命中（哪怕全被格挡）→ 回复层数的一半，然后清空
     const seeds = t.statuses.parasite ?? 0
     if (seeds > 0 && hpLost + blocked > 0) {
@@ -763,6 +804,7 @@ export function loseHp(
   if (side === 'enemy') lost = shellAbsorb(s, enemyIndex, lost, events)
   t.hp -= lost
   if (side === 'enemy' && lost > 0) changeEnemyPhase(s, enemyIndex, events)
+  if (side === 'enemy' && lost > 0) s.enemies[enemyIndex]!.hurtSinceAction = true
   events.push({
     type: 'damageDealt',
     target: side,
@@ -830,6 +872,34 @@ const removedEvent = (side: Side, status: string, enemyIndex: number): GameEvent
   ...(side === 'enemy' ? { enemyIndex } : {}),
 })
 
+/**
+ * 持续伤害（灼伤、中毒…）结算：持有对应的环境则改为恢复等量生命；
+ * 真正失去生命时，对面阵营里带对应同化的单位各获得层数的力量
+ */
+function dotTick(s: BattleState, dot: string, side: Side, enemyIndex: number, amount: number, events: GameEvent[]) {
+  const owner = ownerOf(s, side, enemyIndex)
+  if (!owner) return
+  const regrow = regrowId(dot)
+  if ((owner.statuses[regrow] ?? 0) > 0) {
+    events.push({ type: 'statusTriggered', target: side, status: regrow, ...(side === 'enemy' ? { enemyIndex } : {}) })
+    heal(s, side, enemyIndex, amount, events)
+    return
+  }
+  const before = side === 'player' ? s.player.hp : s.enemies[enemyIndex]!.hp
+  loseHp(s, side, enemyIndex, amount, events)
+  const after = side === 'player' ? s.player.hp : s.enemies[enemyIndex]!.hp
+  if (after >= before) return
+  const assim = assimilateId(dot)
+  const bloom = (o: Side, i: number, n: number) => {
+    if (n <= 0) return
+    events.push({ type: 'statusTriggered', target: o, status: assim, ...(o === 'enemy' ? { enemyIndex: i } : {}) })
+    addStatus(s, o, i, 'strength', n, events)
+  }
+  // 任意目标（含自身、队友）因这种持续伤害掉血，全场带同化的都获得力量
+  if (s.player.hp > 0) bloom('player', 0, s.player.statuses[assim] ?? 0)
+  s.enemies.forEach((e, i) => isAlive(e) && bloom('enemy', i, e.statuses[assim] ?? 0))
+}
+
 function fireStatus(
   s: BattleState,
   def: (typeof STATUSES)[number],
@@ -846,7 +916,8 @@ function fireStatus(
     status: def.id,
     ...(side === 'enemy' ? { enemyIndex } : {}),
   })
-  if (trigger.type === 'loseHp') loseHp(s, side, enemyIndex, trigger.amount, events)
+  if (trigger.type === 'loseHp' && isDot(def.id)) dotTick(s, def.id, side, enemyIndex, trigger.amount, events)
+  else if (trigger.type === 'loseHp') loseHp(s, side, enemyIndex, trigger.amount, events)
   else if (trigger.type === 'heal') heal(s, side, enemyIndex, trigger.amount, events)
   else if (trigger.type === 'gainStatus')
     addStatus(s, side, enemyIndex, trigger.status, trigger.stacks, events)
@@ -1408,6 +1479,47 @@ export function resolveEffect(
           resolveEffect(s, sub, events, x, enemyIndex, playedId)
       break
     }
+    case 'recycleAll': {
+      // 正在打出的这张（已进消耗堆 / 弃牌堆）留在原处；裹尸布：伤口一律不动
+      const self = playedId?.replace(/#g\d+$/, '')
+      const keep = relicKeepsWounds(s.relics)
+      const exSelf = self ? s.exhaustPile.lastIndexOf(self) : -1
+      const dcSelf = self && exSelf < 0 ? s.discardPile.lastIndexOf(self) : -1
+      const back: string[] = []
+      const pull = (pile: string[], skip: number) =>
+        pile.filter((c, i) => {
+          const stay = i === skip || (keep && isWound(c))
+          if (!stay) back.push(c)
+          return stay
+        })
+      s.hand = pull(s.hand, -1)
+      s.discardPile = pull(s.discardPile, dcSelf)
+      s.exhaustPile = pull(s.exhaustPile, exSelf)
+      const [pile, rngState] = shuffle([...s.drawPile, ...back], s.rngState)
+      s.drawPile = pile
+      s.rngState = rngState
+      events.push({ type: 'reshuffled' })
+      if (effect.topdeck && pile.length > 0) {
+        const name = (id: string) => s.cards[id]?.name ?? id
+        const slots = pile.map((_, k) => k).sort((a, b) => name(pile[a]!).localeCompare(name(pile[b]!), 'zh') || a - b)
+        s.pending = { kind: 'topdeck', cards: slots.map((k) => pile[k]!), slots }
+      }
+      break
+    }
+    case 'swapPiles': {
+      // 弃牌堆按进入顺序翻成抽牌堆（最近弃的在最下面），不打乱顺序；
+      // 对调也算洗牌：带"留住伤口"的遗物（裹尸布）时伤口留在弃牌堆
+      const kept = relicKeepsWounds(s.relics) ? s.discardPile.filter(isWound) : []
+      const draw = s.drawPile
+      s.drawPile = kept.length ? s.discardPile.filter((c) => !isWound(c)) : s.discardPile
+      s.discardPile = [...draw, ...kept]
+      events.push({ type: 'reshuffled' })
+      break
+    }
+    case 'dumpDraw':
+      s.discardPile.push(...s.drawPile)
+      s.drawPile = []
+      break
     case 'reshuffle': {
       const all = [...s.drawPile, ...s.discardPile]
       if (all.length === 0) break

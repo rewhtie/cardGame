@@ -106,7 +106,8 @@ export function effectText(e: Effect): string {
         return e.to === 'self' ? lose : e.to === 'target' ? `目标${lose}` : `所有敌人${lose}`
       }
       // 能力型增益：直接写它的效果（N 代入给予的层数），不再写"获得 N 层"
-      if (e.to === 'self' && def?.display === 'count' && def.kind === 'buff') return fillStacks(def.text, e.stacks)
+      if (e.to === 'self' && def?.display === 'count' && def.kind === 'buff' && !e.asStacks)
+        return fillStacks(def.text, e.stacks)
       if (e.to === 'self' && e.temp) return `获得 ${e.stacks} 点临时${name}`
       if (e.to === 'self') return `获得 ${e.stacks} 层${name}`
       if (e.to === 'target') return `给予 ${e.stacks} 层${name}`
@@ -207,6 +208,12 @@ export function effectText(e: Effect): string {
     }
     case 'reshuffle':
       return '将弃牌堆洗入抽牌堆'
+    case 'dumpDraw':
+      return '将抽牌堆所有牌置入弃牌堆'
+    case 'swapPiles':
+      return '将抽牌堆与弃牌堆互换'
+    case 'recycleAll':
+      return `将手牌、弃牌堆、消耗堆的所有牌洗入抽牌堆${e.topdeck ? '，然后可以选择 1 张置于抽牌堆顶' : ''}`
     case 'blockByIntent':
       return '若目标的意图是攻击，获得等同于其单段伤害的格挡'
     case 'goldIfKill':
@@ -243,6 +250,7 @@ export class Card {
   private _unplayable = false
   private _mustPlayFirst = false
   private _endTurnLoseHp = 0
+  private _endTurnLoseGold = 0
   private _drawLoseEnergy = 0
   private _endTurnReplicate = false
   private _reward = false
@@ -281,6 +289,7 @@ export class Card {
     if (spec.unplayable) c.unplayable()
     if (spec.mustPlayFirst) c.mustPlayFirst()
     if (spec.endTurnLoseHp > 0) c.endTurnLoseHp(spec.endTurnLoseHp)
+    if ((spec.endTurnLoseGold ?? 0) > 0) c.endTurnLoseGold(spec.endTurnLoseGold!)
     if ((spec.drawLoseEnergy ?? 0) > 0) c.drawLoseEnergy(spec.drawLoseEnergy!)
     if (spec.endTurnReplicate) c.endTurnReplicate()
     spec.effects.forEach((e) => c.effect(e))
@@ -332,6 +341,7 @@ export class Card {
       unplayable: this._unplayable,
       ...(this._mustPlayFirst && { mustPlayFirst: true }),
       endTurnLoseHp: this._endTurnLoseHp,
+      ...(this._endTurnLoseGold > 0 && { endTurnLoseGold: this._endTurnLoseGold }),
       ...(this._drawLoseEnergy > 0 && { drawLoseEnergy: this._drawLoseEnergy }),
       ...(this._endTurnReplicate && { endTurnReplicate: true }),
       reward: this._reward,
@@ -395,6 +405,11 @@ export class Card {
   /** 回合结束时若在手牌中，失去 n 点生命 */
   endTurnLoseHp(n: number) {
     this._endTurnLoseHp = n
+    return this
+  }
+  /** 回合结束时若在手牌中，失去 n 金币 */
+  endTurnLoseGold(n: number) {
+    this._endTurnLoseGold = n
     return this
   }
   /** 抽到时失去 n 点能量 */
@@ -499,6 +514,15 @@ export class Card {
   reshuffle() {
     return this.effect({ type: 'reshuffle' })
   }
+  dumpDraw() {
+    return this.effect({ type: 'dumpDraw' })
+  }
+  swapPiles() {
+    return this.effect({ type: 'swapPiles' })
+  }
+  recycleAll(topdeck = false) {
+    return this.effect({ type: 'recycleAll', ...(topdeck && { topdeck }) })
+  }
   blockByIntent() {
     return this.effect({ type: 'blockByIntent' })
   }
@@ -547,8 +571,14 @@ export class Card {
   tempStatus(status: string, stacks: number) {
     return this.effect({ type: 'applyStatus', status, stacks, to: 'self', temp: true })
   }
-  applyStatus(status: string, stacks: number, to: 'self' | 'target' | 'allEnemies' = 'self') {
-    return this.effect({ type: 'applyStatus', status, stacks, to })
+  /** asStacks：卡面写成「获得 N 层X」，不展开状态说明（无实体这类会自己衰减的层数用） */
+  applyStatus(
+    status: string,
+    stacks: number,
+    to: 'self' | 'target' | 'allEnemies' = 'self',
+    asStacks = false,
+  ) {
+    return this.effect({ type: 'applyStatus', status, stacks, to, ...(asStacks && { asStacks }) })
   }
   /** 伤害随三个牌堆里的伤口数增长 */
   damageByWounds(amount: number, perWound: number) {
@@ -809,6 +839,7 @@ export class Card {
       ...(this._unplayable && { unplayable: true }),
       ...(this._mustPlayFirst && { mustPlayFirst: true }),
       ...(this._endTurnLoseHp > 0 && { endTurnLoseHp: this._endTurnLoseHp }),
+      ...(this._endTurnLoseGold > 0 && { endTurnLoseGold: this._endTurnLoseGold }),
       ...(this._drawLoseEnergy > 0 && { drawLoseEnergy: this._drawLoseEnergy }),
       ...(this._endTurnReplicate && { endTurnReplicate: true }),
       ...(this._evolve && { evolve: this._evolve }),
