@@ -635,10 +635,10 @@ export const RELIC_RULES: Readonly<Record<string, RelicRule>> = {
   multiTool: {},
   // 路标：揭示一次 ? 节点的事件后置灰（见 run.ts 的 revealEvents）
   [SIGNPOST_ID]: { spent: (st) => !!st[SIGNPOST_ID] },
-  // 杀戮人偶：每回合第一张攻击牌重放 1 次并消耗（结算在 battle.ts 的 relicReplays；标记每回合开始清掉）
-  killingDoll: { onTurnStart: (s) => resetFlag(s, 'killingDoll') },
-  // 混沌之戒：打出技能牌时，抽牌堆里同名的牌全部自动打出（结算在 battle.ts 的 playSameName）
-  chaosRing: {},
+  // 杀戮人偶：每场战斗第一张攻击牌重放 1 次并消耗（结算在 battle/play.ts 的 takeDoubleSpear；标记战斗开始时清掉）
+  killingDoll: { onBattleStart: (s) => resetFlag(s, 'killingDoll') },
+  // 混沌之戒：每场战斗打出的第一张技能牌，抽牌堆里同名的牌全部自动打出（结算在 battle/play.ts 的 playSameName）
+  chaosRing: { onBattleStart: (s) => resetFlag(s, 'chaosRing') },
   // 二重长矛：每场战斗打出的第一张攻击牌重放 2 次并消耗（结算在 battle.ts 的 playCard；relicState 标记本场已用）
   doubleSpear: {
     onBattleStart: (s) => {

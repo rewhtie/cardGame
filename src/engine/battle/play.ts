@@ -43,7 +43,7 @@ const relicXBonus = (s: BattleState) => (s.relics.includes('featherDuster') ? FE
 /** 二重长矛：本场第一张攻击牌重放的次数 */
 export const SPEAR_REPLAYS = 2
 
-/** 遗物给这张攻击牌的额外重放次数（>0 时该牌消耗）：二重长矛本场第一张 +SPEAR_REPLAYS，杀戮人偶每回合第一张 +1 */
+/** 遗物给这张攻击牌的额外重放次数（>0 时该牌消耗）：二重长矛本场第一张 +SPEAR_REPLAYS，杀戮人偶每场第一张 +1 */
 /** 暗之刻：带成长 / 附魔的技能牌额外重放 1 次（不像二重长矛那样消耗） */
 const darkCarvingReplays = (s: BattleState, card: CardDef) =>
   card.kind === 'skill' && s.relics.includes(DARK_CARVING_ID) && isCarved(card) ? 1 : 0
@@ -55,7 +55,7 @@ function takeDoubleSpear(s: BattleState, card: CardDef): number {
     s.relicState = { ...s.relicState, doubleSpear: 1 }
     n += SPEAR_REPLAYS
   }
-  // 杀戮人偶：每回合第一张攻击牌重放 1 次并消耗
+  // 杀戮人偶：每场战斗第一张攻击牌重放 1 次并消耗
   if (s.relics.includes('killingDoll') && !s.relicState.killingDoll) {
     s.relicState = { ...s.relicState, killingDoll: 1 }
     n += 1
@@ -297,7 +297,10 @@ export function playCard(
     counts[cardId] = (counts[cardId] ?? progressOf(cardId)) + 2
   }
   if (card.effects.some((e) => e.type === 'playTop')) playTopCard(s, events)
-  if (card.kind === 'skill' && s.relics.includes('chaosRing')) playSameName(s, cardId, events)
+  if (card.kind === 'skill' && s.relics.includes('chaosRing') && !s.relicState.chaosRing) {
+    s.relicState = { ...s.relicState, chaosRing: 1 }
+    playSameName(s, cardId, events)
+  }
   consumeAttackBuffs(
     s,
     'player',

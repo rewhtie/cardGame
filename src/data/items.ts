@@ -115,8 +115,8 @@ export const relics: Record<string, ItemDef> = {
   featherDuster: { id: 'featherDuster', name: '羽毛扫', icon: '🪶', text: 'X 费用的牌，X 额外 +3' },
   vessel: { id: 'vessel', name: '器皿', icon: '🏺', text: '战斗开始时，失去 2 点生命，获得 3 层再生' },
   // 三相圣物（事件「三相圣物」专属，不进普通遗物池）
-  killingDoll: { id: 'killingDoll', name: '杀戮人偶', icon: 'relic-killing-doll', text: '每回合打出的第一张攻击牌重放 1 次，并将其消耗' },
-  chaosRing: { id: 'chaosRing', name: '混沌之戒', icon: 'relic-chaos-ring', text: '打出技能牌时，将抽牌堆中所有同名牌打出' },
+  killingDoll: { id: 'killingDoll', name: '杀戮人偶', icon: 'relic-killing-doll', text: '每场战斗打出的第一张攻击牌重放 1 次，并将其消耗' },
+  chaosRing: { id: 'chaosRing', name: '混沌之戒', icon: 'relic-chaos-ring', text: '每场战斗打出的第一张技能牌，将抽牌堆中所有同名牌打出' },
   stigma: { id: 'stigma', name: '圣痕', icon: 'relic-stigma', text: '获得时，选择牌组中 1 张能力牌移除；每场战斗开始时，获得该能力牌的效果' },
   signpost: {
     id: 'signpost',

@@ -459,10 +459,10 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* 舞台：底部预留铭牌高度（--plate-gap 由模板按有没有指挥牌给出）；
-   再统一垫高 1rem，让人物 / 怪物整体离手牌远一点，铭牌和 buff 说明不贴着手牌。
+   再统一垫高 2.25rem（36px = 原 1rem + 额外上移 20px），让人物 / 怪物整体离手牌远一点，铭牌和 buff 说明不贴着手牌。
    isolation: isolate 把舞台内各列的层级关在舞台里：抬起的怪物列压不过手牌，也压不过飘字 */
 .stage {
-  padding-bottom: calc(var(--plate-gap, 100px) + 1rem);
+  padding-bottom: calc(var(--plate-gap, 100px) + 2.25rem);
   isolation: isolate;
 }
 

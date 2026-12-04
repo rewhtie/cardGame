@@ -143,12 +143,12 @@ export const events: EventDef[] = [
     requires: (run) => ['killingDoll', 'chaosRing', 'stigma'].some((id) => !run.relics.includes(id)),
     options: [
       {
-        label: '杀戮人偶：每回合打出的第一张攻击牌重放 1 次，并将其消耗',
+        label: '杀戮人偶：每场战斗打出的第一张攻击牌重放 1 次，并将其消耗',
         requires: (run) => (run.relics.includes('killingDoll') ? '已经拥有杀戮人偶' : null),
         outcomes: [{ type: 'relic', id: 'killingDoll' }],
       },
       {
-        label: '混沌之戒：打出技能牌时，将抽牌堆中所有同名牌打出',
+        label: '混沌之戒：每场战斗打出的第一张技能牌，将抽牌堆中所有同名牌打出',
         requires: (run) => (run.relics.includes('chaosRing') ? '已经拥有混沌之戒' : null),
         outcomes: [{ type: 'relic', id: 'chaosRing' }],
       },
