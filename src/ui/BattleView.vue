@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import Emoji from '@/ui/Emoji.vue'
 import { cheatsEnabled } from '@/composables/useGodMode'
+import { characterById } from '@/data/characters'
 import { willSplit } from '@/engine/effects'
 import AimArrow from './AimArrow.vue'
 import CardAddFx from './CardAddFx.vue'
+import CharacterView from './CharacterView.vue'
 import EnemyView from './EnemyView.vue'
 import HandView from './HandView.vue'
 import PileButton from './PileButton.vue'
@@ -25,6 +27,8 @@ import type { Action, BattleState } from '@/engine/types'
 
 const props = defineProps<{
   state: BattleState
+  /** 职业 id：决定玩家立绘 / 占位符；不传回退到默认职业 */
+  character?: string
   readonly?: boolean
   aim?: number | null
   /** 有遗物时顶部状态栏多一行，作弊按钮要相应下移 */
@@ -33,6 +37,7 @@ const props = defineProps<{
 const emit = defineEmits<{ action: [action: Action]; continue: [] }>()
 
 const cards = () => props.state.cards
+const character = computed(() => characterById(props.character))
 
 // 舞台与角色的 DOM 引用：模板里用 ref="..." 绑定，必须声明在本组件
 const root = ref<HTMLElement | null>(null)
@@ -128,6 +133,46 @@ const enemies = computed(() =>
   }),
 )
 const shownBlock = computed(() => props.state.player.block + lag.playerBlock)
+const playerHp = computed(() => Math.max(0, props.state.player.hp + lag.playerHp))
+
+/** 错峰站位：相邻两只怪物整列错开一档高度，血条才不会连成一条线。
+ *  抬太高会顶到状态栏（舞台留给立绘的余量只有 30 出头），所以取 32px。 */
+const STAGGER_PX = 32
+/** 视觉顺序：order 取 -actionPriority，数值越大越靠左，错峰按这个顺序交替取 */
+const rankOf = computed(() => {
+  const order = props.state.enemies
+    .map((e, i) => ({ i, p: e.def.actionPriority ?? 0 }))
+    .sort((a, b) => b.p - a.p || a.i - b.i)
+  const rank = new Map<number, number>()
+  order.forEach((x, k) => rank.set(x.i, k))
+  return rank
+})
+/** 第 i 只敌人往上抬多少：奇数位抬一档，偶数位留在原地（正数 = 抬高，用 margin-bottom 顶起来） */
+const staggerOf = (i: number) => ((rankOf.value.get(i) ?? i) % 2 ? STAGGER_PX : 0)
+/** 视觉最左那一列不加左外边距，其余列靠 margin-left 依次排开（负值就是互相叠压） */
+const isLeftmost = (i: number) => (rankOf.value.get(i) ?? i) === 0
+
+/**
+ * 怪物区：最多占屏幕 55%（1280 × 0.55 = 704px）。幽灵分裂成 6 只幽魂时，
+ * 单列 208 的步距会把整排顶到角色身上，所以列间距允许压成负数——模型左右叠在一起成一簇，
+ * 全部收在右侧这一块里。叠放不看间距、只看层级：铭牌（血条 / buff）压在模型下层，
+ * 悬浮或拖拽瞄准的那一列整列抬到最上层（见 .enemy-slot），被压住的内容悬浮一下就能读全。
+ */
+const ENEMY_AREA_W = 704
+const ENEMY_COL_W = 160
+const ENEMY_GAP_W = 48
+const ENEMY_PLATE_W = 192
+const enemyLayout = computed(() => {
+  // 按真正还站在场上的列数算：分裂出的幽魂死掉直接消失，不该继续按 6 只的密度叠着
+  const n = Math.max(
+    1,
+    enemies.value.filter((e) => !(e.vanishOnDeath && e.hp <= 0)).length,
+  )
+  // 放得下就用正常间距；放不下就摊薄成负间距，总宽恒为 704
+  const gap = n > 1 ? Math.min(ENEMY_GAP_W, (ENEMY_AREA_W - n * ENEMY_COL_W) / (n - 1)) : 0
+  // 铭牌跟着列距走：间距宽时给满 192，列被压扁时收到列宽 160，不会比模型还宽
+  return { gap, plate: Math.min(ENEMY_PLATE_W, Math.max(ENEMY_COL_W, ENEMY_COL_W + gap)) }
+})
 
 // 读档 / 重开：旧战斗没播完的飘字和遮罩立刻作废（队列本身由 resetFx 清空）
 watch(fxReset, () => {
@@ -145,7 +190,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="root"
-    class="relative w-full h-full overflow-hidden flex flex-col justify-between px-6 pb-6 pt-36 theme-bg text-slate-100"
+    class="relative w-full h-full overflow-hidden flex flex-col px-6 pb-6 pt-36 theme-bg text-slate-100"
   >
     <MentalOverloadFx
       v-if="mentalFx"
@@ -179,32 +224,90 @@ onBeforeUnmount(() => {
       @action="emit('action', $event)"
     />
 
-    <div class="flex justify-center gap-10">
-      <!-- 召唤 / 分裂出的敌人（及分裂掉的本体）死后不留尸体；按演出后的血量判断，死亡动画播完才消失 -->
-      <div
-        v-for="(enemy, i) in enemies"
-        v-show="!(enemy.vanishOnDeath && enemy.hp <= 0)"
-        :key="i"
-        :data-enemy-index="i"
-        :data-untargetable="(enemy.statuses.guarded ?? 0) > 0 || undefined"
-        :style="{ order: -(enemy.def.actionPriority ?? 0) }"
-      >
-        <EnemyView
-          :enemy="enemy"
-          :intent="intentOf(enemy, i)"
-          :splitting="state.phase === 'player' && willSplit(enemy, livingCount)"
-          :cards="state.cards"
-          :player-statuses="state.player.statuses"
-          :player-block="state.player.block"
-          :hovered="hoverEnemy === i || aim === i"
-        />
-        <!-- 随从占据被转化的尸体位置 -->
+    <!-- 2D 横版舞台：玩家顶到左边、怪物顶到右边，中间留出对峙的空当，双方脚落在同一条线上；
+         铭牌绝对定位在模型下方，不参与高度。
+         底部预留 `--plate-gap` 给铭牌用：留太多，怪物一列（意图 + 立绘）会从舞台顶部溢到状态栏下面。
+         有指挥牌时舞台被压低，预留同步缩短，怪物意图才始终停在状态栏下方 -->
+    <div
+      class="stage relative flex-1 min-h-0 flex items-end justify-between gap-8 px-20"
+      :style="{ '--plate-gap': commandCards.length ? '60px' : '100px' }"
+    >
+
+      <div class="fighter shrink-0">
+        <div ref="playerEl" class="relative">
+          <CharacterView :id="character.id" :name="character.name" :icon="character.icon" />
+        </div>
+        <div class="fighter-plate w-48">
+          <div class="flex items-center justify-between gap-2 text-sm">
+            <span class="font-bold">{{ character.name }}</span>
+            <span class="whitespace-nowrap"
+              ><Emoji e="❤" /> {{ playerHp }}/{{ state.player.maxHp }}</span
+            >
+          </div>
+          <div class="relative w-full h-4">
+            <div class="w-full h-full bg-slate-700 rounded overflow-hidden">
+              <div
+                class="h-full transition-[width] duration-300"
+                :class="shownBlock > 0 ? 'bg-sky-400' : 'bg-red-500'"
+                :style="{ width: `${(playerHp / Math.max(1, state.player.maxHp)) * 100}%` }"
+              />
+            </div>
+            <!-- 护盾与敌人同款：挂在血条右侧；空格挡时只隐去，节点保留给格挡特效做锚点。
+                 外圈负责垂直居中，内圈接特效的 transform（glow 会覆盖 transform，两个职责必须分开） -->
+            <div class="absolute left-full -ml-3 top-1/2 -translate-y-1/2">
+              <div
+                ref="blockEl"
+                class="relative w-10 h-10 drop-shadow-[0_0_6px_rgba(56,189,248,0.8)] transition-opacity duration-150"
+                :class="shownBlock > 0 ? 'opacity-100' : 'opacity-0 pointer-events-none'"
+              >
+                <span class="absolute inset-0 flex items-center justify-center text-4xl leading-none"
+                  ><Emoji e="🛡"
+                /></span>
+                <span
+                  class="absolute inset-0 flex items-center justify-center text-xs leading-none font-black text-white [text-shadow:0_0_4px_#0c4a6e,0_0_4px_#0c4a6e]"
+                  style="top: 9px"
+                  >{{ shownBlock }}</span
+                >
+              </div>
+            </div>
+          </div>
+          <StatusIcons :statuses="state.player.statuses" />
+        </div>
+      </div>
+
+      <!-- 怪物一列靠右站：最多占 55%（44rem）屏幕宽，数量多时列距压成负值、模型直接叠成一簇，
+           不越过中线压到角色身上；相邻两列整列上下错开一档，血条才不会连成一条线。
+           叠放的可读性交给层级：铭牌在模型下面，悬浮 / 瞄准的那一列整列抬到最上层 -->
+      <div class="flex items-end justify-end min-w-0" :style="{ maxWidth: '44rem' }">
+        <!-- 召唤 / 分裂出的敌人（及分裂掉的本体）死后不留尸体；按演出后的血量判断，死亡动画播完才消失 -->
         <div
-          v-for="(m, mi) in minionsAt(i)"
-          :key="'m' + mi"
-          class="mt-1 text-center text-sm text-emerald-300"
+          v-for="(enemy, i) in enemies"
+          v-show="!(enemy.vanishOnDeath && enemy.hp <= 0)"
+          :key="i"
+          class="enemy-slot shrink-0"
+          :class="{ raised: hoverEnemy === i || aim === i }"
+          :data-enemy-index="i"
+          :data-untargetable="(enemy.statuses.guarded ?? 0) > 0 || undefined"
+          :style="{
+            order: -(enemy.def.actionPriority ?? 0),
+            width: `${ENEMY_COL_W}px`,
+            '--plate-w': `${enemyLayout.plate}px`,
+            marginLeft: isLeftmost(i) ? '0px' : `${enemyLayout.gap}px`,
+            /* 错峰用 margin-bottom 而不是 transform：transform 会生成层叠上下文，
+               整列的层级就被关在自己里面，没法做到「我的模型压你的铭牌」 */
+            marginBottom: `${staggerOf(i)}px`,
+          }"
         >
-          <Emoji e="🌿" /> 随从 {{ m.hp }}/20
+          <EnemyView
+            :enemy="enemy"
+            :intent="intentOf(enemy, i)"
+            :splitting="state.phase === 'player' && willSplit(enemy, livingCount)"
+            :cards="state.cards"
+            :player-statuses="state.player.statuses"
+            :player-block="state.player.block"
+            :hovered="hoverEnemy === i || aim === i"
+            :minions="minionsAt(i)"
+          />
         </div>
       </div>
     </div>
@@ -216,12 +319,12 @@ onBeforeUnmount(() => {
       选择手牌中的一张状态牌消耗（点别处取消）
     </div>
 
-    <!-- 指挥牌：每只存活随从每回合一张，不入任何牌堆 -->
+    <!-- 指挥牌：每只存活随从每回合一张，不入任何牌堆（舞台的 --plate-gap 会跟着它缩短） -->
     <div v-if="commandCards.length" class="flex justify-center gap-4 shrink-0">
       <div
         v-for="c in commandCards"
         :key="c.index"
-        class="flex items-center gap-2 rounded-lg border border-emerald-400/60 bg-emerald-950/60 px-3 py-1 text-sm"
+        class="flex items-center gap-2 rounded-lg border border-emerald-400/60 bg-emerald-950/95 px-3 py-1 text-sm shadow-lg pointer-events-auto"
       >
         <span>指挥 <Emoji e="🌿" />{{ c.hp }}</span>
         <button
@@ -236,28 +339,15 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- 底部行固定高度：左栏、打牌区都不会被内容撑开 -->
-    <div class="flex items-end justify-between h-56 shrink-0">
-      <div ref="playerEl" class="relative w-48 h-56 shrink-0 space-y-1 rounded-xl">
+    <!-- 底部行固定高度 = 手牌收起时露出的高度：手牌往下沉一半、悬浮才升起，舞台因此多出 112px -->
+    <div class="flex items-end justify-between h-28 shrink-0">
+      <!-- 左下角：回合 / 能量 / 抽牌堆（间距用 gap-1 才能正好塞进 112px） -->
+      <div class="w-40 shrink-0 flex flex-col items-start gap-1">
         <div class="text-sm text-slate-400">回合 {{ state.turn }}</div>
-        <div
-          ref="blockEl"
-          :key="shownBlock"
-          class="block-badge"
-          :class="shownBlock > 0 ? 'block-badge-on' : 'block-badge-off'"
-        >
-          <span class="block-icon"><Emoji e="🛡" /></span>
-          <span class="block-num">{{ shownBlock }}</span>
-        </div>
-        <div
-          ref="energyEl"
-          class="w-16 h-16 rounded-full bg-sky-500 flex items-center justify-center text-2xl font-bold"
-        >
-          {{ state.player.energy }}/{{ state.player.maxEnergy }}
-        </div>
-        <!-- 相对左栏绝对定位：贴近手牌底边（手牌下移了 22px，这里留 6px 给层数角标），向上延伸，不占布局高度；高度和列数由 StatusIcons 控制 -->
-        <div class="absolute left-[4.75rem] bottom-[18px]">
-          <StatusIcons :statuses="state.player.statuses" vertical />
+        <!-- 能量只留数字：横条没必要，回能飘字仍以这块为落点 -->
+        <div ref="energyEl" class="flex items-center gap-2 text-lg font-bold text-amber-300">
+          <Emoji e="⚡" />
+          <span class="energy-num">{{ state.player.energy }}/{{ state.player.maxEnergy }}</span>
         </div>
         <PileButton
           data-pile="draw"
@@ -269,7 +359,6 @@ onBeforeUnmount(() => {
       </div>
 
       <HandView
-        class="translate-y-[22px]"
         :hand="state.hand"
         :cards="state.cards"
         :state="state"
@@ -282,7 +371,7 @@ onBeforeUnmount(() => {
         @press="onPress"
       />
 
-      <div class="w-48 flex flex-col items-end gap-2">
+      <div class="w-40 shrink-0 flex flex-col items-end gap-2">
         <div class="flex items-center gap-4">
           <PileButton
             data-pile="discard"
@@ -369,54 +458,42 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.block-badge {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 4rem;
-  height: 4rem;
-}
-.block-icon,
-.block-num {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-}
-.block-icon {
-  font-size: 2.8rem;
-}
-.block-num {
-  font-size: 1.1rem;
-  font-weight: 900;
-  color: #fff;
-  text-shadow:
-    0 0 4px #0c4a6e,
-    0 0 4px #0c4a6e,
-    0 2px 2px rgba(0, 0, 0, 0.8);
-}
-.block-badge-on {
-  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.8));
-  animation: block-pop 0.4s ease-out;
-}
-.block-badge-off {
-  opacity: 0.35;
-  filter: grayscale(1);
-}
-@keyframes block-pop {
-  0% {
-    transform: scale(0.8);
-  }
-  50% {
-    transform: scale(1.3);
-  }
-  100% {
-    transform: scale(1);
-  }
+/* 舞台：底部预留铭牌高度（--plate-gap 由模板按有没有指挥牌给出）；
+   再统一垫高 1rem，让人物 / 怪物整体离手牌远一点，铭牌和 buff 说明不贴着手牌。
+   isolation: isolate 把舞台内各列的层级关在舞台里：抬起的怪物列压不过手牌，也压不过飘字 */
+.stage {
+  padding-bottom: calc(var(--plate-gap, 100px) + 1rem);
+  isolation: isolate;
 }
 
-/* 护盾凝聚：盾牌由大缩小定格后淡出，同时两圈冲击环向外扩散 */
+/* 怪物列：默认整列处在基础层，模型压在铭牌之上（EnemyView 里模型 z-10、铭牌 z-0），
+   所以叠放时邻居的立绘会盖住血条；悬浮 / 拖拽瞄准时整列抬到最上层，铭牌重新露出来。
+   只改层级不改位置，指针不会因为抬起而滑到别的列，悬浮不会来回闪 */
+.enemy-slot {
+  transition: margin 0.5s;
+}
+.enemy-slot:hover,
+.enemy-slot.raised {
+  position: relative;
+  z-index: 20;
+}
+
+/* 站位：模型参与布局，铭牌绝对定位挂在模型正下方，不占高度 */
+.fighter {
+  position: relative;
+}
+.fighter-plate {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.energy-num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
 </style>

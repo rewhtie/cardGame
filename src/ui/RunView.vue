@@ -237,6 +237,7 @@ watch(fxBatch, (b) => {
     <BattleView
       v-else-if="run.screen === 'battle' && run.battle"
       :state="run.battle"
+      :character="run.character"
       :aim="aimEnemy"
       :has-relics="run.relics.length > 0"
       @action="(action) => emit('send', { type: 'battle', action })"
@@ -308,6 +309,7 @@ watch(fxBatch, (b) => {
       :can-use="canUsePotion"
       :in-battle="run.screen === 'battle'"
       :living-enemies="livingEnemies"
+      :stigma="stigmaText"
       :seed="run.seed"
       @use="(index, target) => emit('send', { type: 'usePotion', index, target })"
       @discard="(index) => emit('send', { type: 'discardPotion', index })"

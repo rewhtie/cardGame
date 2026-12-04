@@ -6,6 +6,8 @@ withDefaults(
     icon: string
     name: string
     text: string
+    /** 附加条目（如圣痕献祭的能力牌效果），显示在效果说明下方 */
+    extra?: string
     /** 剧情故事描述，显示在效果说明下方 */
     lore?: string
     tag?: string
@@ -29,6 +31,7 @@ withDefaults(
         <span v-if="tag" class="tip-tag">{{ tag }}</span>
       </span>
       <span class="tip-text">{{ text }}</span>
+      <span v-if="extra" class="tip-extra">{{ extra }}</span>
       <span v-if="lore" class="tip-lore">{{ lore }}</span>
       <span v-if="hint" class="tip-hint">{{ hint }}</span>
     </span>
@@ -123,6 +126,18 @@ withDefaults(
   line-height: 1.45;
   color: #f1e6d4;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.tip-extra {
+  display: block;
+  margin-top: 0.35rem;
+  padding: 0.3rem 0.45rem;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: #e9d5b0;
+  white-space: pre-line;
+  background: rgba(251, 191, 36, 0.08);
+  border-left: 2px solid var(--tip-color);
+  border-radius: 4px;
 }
 .tip-lore {
   display: block;

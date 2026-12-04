@@ -45,7 +45,7 @@ watch(
     if (!fresh.length) return
     await nextTick()
     fresh.forEach((index, k) => {
-      const el = rootEl.value?.querySelector<HTMLElement>(`[data-hand-slot="${index}"]`)
+      const el = rootEl.value?.querySelector<HTMLElement>(`[data-hand-slot="${index}"] .card`)
       el?.animate(
         [
           { opacity: 0, transform: 'translateY(-90px) scale(0.45)' },
@@ -91,32 +91,56 @@ const items = computed(() =>
     ]
   }),
 )
+
+/** 小幅弧状铺开：以整排中心为轴，越靠边转得越多、压得越低（中间最高，最多歪 6°、下沉 10px） */
+const FAN_MAX_DEG = 6
+const FAN_SAG_PX = 10
+function fanOf(i: number, n: number) {
+  if (n <= 1) return undefined
+  const c = (i - (n - 1) / 2) / ((n - 1) / 2) // -1 最左 … 1 最右
+  return {
+    '--angle': `${(c * FAN_MAX_DEG).toFixed(2)}deg`,
+    '--sag': `${(c * c * FAN_SAG_PX).toFixed(1)}px`,
+  }
+}
 </script>
 
 <template>
-  <!-- 占满两侧面板之间的空间；放不下时各牌槽等比收窄，卡面叠放，悬浮的牌置顶显示全貌 -->
-  <div ref="rootEl" data-hand-root class="flex-1 min-w-0 flex justify-center gap-3 min-h-56 touch-none">
+  <!-- 收起时牌面只露出上半张（底行高度即手牌区高度）；鼠标只把指着的那一张升起。
+       整排永远不展开：拖拽出牌时其余牌照样收起，只有被拖的那张留在原位升起并压暗。
+       放不下时各牌槽等比收窄，卡面叠放，悬浮的牌置顶显示全貌。
+       -mb-6 把整排下移一个 pb-6：牌槽（悬浮判定）才能落在屏幕最底下那 104px，正好等于露出的半张牌 -->
+  <div
+    ref="rootEl"
+    data-hand-root
+    class="hand-root h-28 -mb-6 flex-1 min-w-0 flex items-end justify-center gap-3 touch-none"
+  >
+    <!-- 牌槽不动，只做悬浮 / 按下的判定与起点：牌在里面的 .hand-lift 上升降。
+         判定区跟着牌跑会来回闪；按下放在牌槽上，牌升起后露出的下沿也还能抓起来 -->
     <div
-      v-for="item in items"
+      v-for="(item, i) in items"
       :key="`${item.index}-${item.card.id}`"
       :data-hand-slot="item.index"
       :title="item.blockedReason"
-      class="relative z-0 basis-36 shrink min-w-0 last:shrink-0 hover:z-10"
+      class="hand-slot relative z-0 basis-36 shrink min-w-0 last:shrink-0 hover:z-10"
+      :class="{ dragging: draggingIndex === item.index }"
+      @pointerdown.prevent="(e: PointerEvent) => emit('press', item.index, e)"
     >
-      <CardView
-        :card="item.card"
-        :playable="item.playable"
-        :cost="item.cost"
-        :progress="item.progress"
-        :statuses="playerStatuses"
-        :damages="item.damages"
-        :target-statuses="draggingIndex === item.index ? targetStatuses : undefined"
-        :class="[
-          draggingIndex === item.index ? 'opacity-30' : '',
-          pickIndexes?.includes(item.index) ? 'pick-ring' : '',
-        ]"
-        @pointerdown.prevent="(e: PointerEvent) => emit('press', item.index, e)"
-      />
+      <div class="hand-lift" :style="fanOf(i, items.length)">
+        <CardView
+          :card="item.card"
+          :playable="item.playable"
+          :cost="item.cost"
+          :progress="item.progress"
+          :statuses="playerStatuses"
+          :damages="item.damages"
+          :target-statuses="draggingIndex === item.index ? targetStatuses : undefined"
+          :class="[
+            draggingIndex === item.index ? 'opacity-30' : '',
+            pickIndexes?.includes(item.index) ? 'pick-ring' : '',
+          ]"
+        />
+      </div>
     </div>
   </div>
 </template>
@@ -125,5 +149,37 @@ const items = computed(() =>
 .pick-ring {
   filter: drop-shadow(0 0 14px #fbbf24);
   transform: translateY(-12px);
+}
+
+/* 悬浮判定区固定在「收起时露出的上半张」上（601..720，高 119px = 104 + 15）；
+   牌在它内部升降，判定区本身不动，指针才不会因为牌升起而落到牌外、来回闪 */
+.hand-slot {
+  height: 7.4375rem;
+}
+
+/* 收起：整张牌往下沉 8rem，露出的正好是上半张。
+   展开位停在 bottom: 2.4375rem（屏幕底 720 - 24 - 15），比原先高 15px，露出一整张再多一点；
+   牌顶 473 仍在拉牌锚点 HAND_TOP = 470 下方。弧形位移 --sag / --angle 由模板逐张给出 */
+.hand-lift {
+  position: absolute;
+  left: 0;
+  bottom: 2.4375rem;
+  transform-origin: 50% 100%;
+  transform: translateY(calc(var(--sag, 0px) + 8rem)) rotate(var(--angle, 0deg));
+  /* 收起时留一点延迟：鼠标从一张牌滑到下一张、路过牌缝时不会瞬间缩回去 */
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) 0.14s;
+  will-change: transform;
+}
+/* 悬浮的那张升起；拖拽中的那张留在升起位（鼠标离开手牌区也不缩回去，否则像被牌甩开） */
+.hand-slot:hover .hand-lift,
+.hand-slot.dragging .hand-lift {
+  transform: translateY(var(--sag, 0px)) rotate(var(--angle, 0deg));
+  transition-delay: 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hand-lift {
+    transition: none;
+  }
 }
 </style>

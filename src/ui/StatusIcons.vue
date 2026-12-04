@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Emoji from '@/ui/Emoji.vue'
-import { computed } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { STATUSES, statusTip } from '@/engine/statuses'
 
 const props = defineProps<{ statuses: Record<string, number>; vertical?: boolean }>()
@@ -53,41 +53,80 @@ const columnStyle = computed(() => {
   return { maxHeight: `${rows * ICON + (rows - 1) * GAP_PX}px` }
 })
 
-/** 悬浮说明的弹出方向：按 下、右、左、上 的顺序，取第一个完整落在可视区内的；都放不下就取溢出最少的 */
+/**
+ * 悬浮说明：传送到 body + position:fixed 画在最上层（z-index 拉满）。
+ * 留在图标里会被舞台的 overflow / 手牌（后绘制的兄弟节点、transform 叠层）裁掉或盖住。
+ * 弹出方向按 下、右、左、上 的顺序取第一个完整落在视口内的：下方放不下（贴着屏幕底边）就先往右，
+ * 右边也放不下再往左，最后才往上盖住模型；都放不下时取溢出最少的。
+ */
+type Side = 'bottom' | 'right' | 'left' | 'top'
 const GAP = 8
 const EDGE = 4
-const SIDES = ['bottom', 'right', 'left', 'top'] as const
-function placeTip(e: MouseEvent) {
-  const host = e.currentTarget as HTMLElement
-  const tip = host.querySelector<HTMLElement>('.tip')
-  if (!tip) return
-  const r = host.getBoundingClientRect()
-  const { width: w, height: h } = tip.getBoundingClientRect()
-  const vw = window.innerWidth
-  const vh = window.innerHeight
-  let best: (typeof SIDES)[number] = 'bottom'
-  let bestOver = Infinity
-  for (const side of SIDES) {
-    const left =
-      side === 'right' ? r.right + GAP : side === 'left' ? r.left - GAP - w : r.left + r.width / 2 - w / 2
-    const top =
-      side === 'bottom' ? r.bottom + GAP : side === 'top' ? r.top - GAP - h : r.top + r.height / 2 - h / 2
-    const over =
-      Math.max(0, EDGE - left) +
-      Math.max(0, EDGE - top) +
-      Math.max(0, left + w - (vw - EDGE)) +
-      Math.max(0, top + h - (vh - EDGE))
-    if (over === 0) {
-      best = side
-      break
-    }
-    if (over < bestOver) {
-      bestOver = over
-      best = side
-    }
+const SIDES: readonly Side[] = ['bottom', 'right', 'left', 'top']
+
+const tipEl = ref<HTMLElement | null>(null)
+const tip = ref<{
+  x: number
+  y: number
+  side: Side
+  kind: 'buff' | 'debuff'
+  /** status：items 下标；temp：临时层数汇总 */
+  mode: 'status' | 'temp'
+  index: number
+  ready: boolean
+} | null>(null)
+
+/** 四个方向各自的位置：下 / 上水平居中，左 / 右垂直居中 */
+function place(side: Side, r: DOMRect, w: number, h: number) {
+  return {
+    left: side === 'right' ? r.right + GAP : side === 'left' ? r.left - GAP - w : r.left + r.width / 2 - w / 2,
+    top: side === 'bottom' ? r.bottom + GAP : side === 'top' ? r.top - GAP - h : r.top + r.height / 2 - h / 2,
   }
-  host.dataset.side = best
 }
+
+function showTip(e: MouseEvent, mode: 'status' | 'temp', index: number) {
+  const host = e.currentTarget as HTMLElement
+  const kind: 'buff' | 'debuff' =
+    mode === 'temp' ? 'buff' : items.value[index]?.def.kind === 'buff' ? 'buff' : 'debuff'
+  tip.value = { x: 0, y: 0, side: 'right', kind, mode, index, ready: false }
+  void nextTick(() => {
+    const t = tipEl.value
+    const s = tip.value
+    if (!t || !s) return
+    const r = host.getBoundingClientRect()
+    const w = t.offsetWidth
+    const h = t.offsetHeight
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    let best: Side = 'bottom'
+    let bestOver = Infinity
+    for (const side of SIDES) {
+      const { left, top } = place(side, r, w, h)
+      const over =
+        Math.max(0, EDGE - left) +
+        Math.max(0, EDGE - top) +
+        Math.max(0, left + w - (vw - EDGE)) +
+        Math.max(0, top + h - (vh - EDGE))
+      if (over === 0) {
+        best = side
+        break
+      }
+      if (over < bestOver) {
+        bestOver = over
+        best = side
+      }
+    }
+    const { left, top } = place(best, r, w, h)
+    tip.value = { ...s, side: best, x: left, y: top, ready: true }
+  })
+}
+
+const hideTip = () => (tip.value = null)
+
+/** 悬浮中的那条状态（临时层数汇总时为 null）；模板里只读这一个，避免反复下标访问 */
+const tipItem = computed(() =>
+  tip.value?.mode === 'status' ? (items.value[tip.value.index] ?? null) : null,
+)
 </script>
 
 <template>
@@ -97,13 +136,14 @@ function placeTip(e: MouseEvent) {
     :class="vertical ? 'flex-col flex-wrap items-start content-start' : 'flex-wrap justify-center'"
     :style="vertical ? columnStyle : undefined"
   >
-    <!-- 自定义提示：悬浮立即出现，不走浏览器 title 的延迟 -->
+    <!-- 图标只负责触发：说明框传送到 body，见下方 Teleport -->
     <div
-      v-for="item in items"
+      v-for="(item, i) in items"
       :key="item.def.id"
       class="tip-host group relative w-8 h-8 flex items-center justify-center rounded-md border-2 text-base cursor-help hover:z-30"
       :class="item.def.kind === 'buff' ? 'is-buff' : 'is-debuff'"
-      @mouseenter="placeTip"
+      @mouseenter="(e: MouseEvent) => showTip(e, 'status', i)"
+      @mouseleave="hideTip"
     >
       <Emoji :e="item.def.icon" />
       <!-- 数值型：显示层数本身；能力型：只有叠到 2 层以上才显示小号 ×N -->
@@ -119,38 +159,58 @@ function placeTip(e: MouseEvent) {
       >
         ×{{ item.stacks }}
       </span>
-
-      <div class="tip" :class="item.def.kind === 'buff' ? 'tip-buff' : 'tip-debuff'">
-        <div class="tip-title">
-          <span class="text-base"><Emoji :e="item.def.icon" /></span>
-          <span>{{ item.def.name }}</span>
-          <span class="tip-kind">{{ item.def.kind === 'buff' ? '增益' : '减益' }}</span>
-        </div>
-        <div class="tip-text">
-          <template v-if="!item.tip.plain && item.tip.perLayer !== item.def.text"><b>每层：</b></template
-          >{{ item.tip.perLayer }}
-        </div>
-        <div v-if="item.tip.total !== undefined" class="tip-text tip-total">
-          <b>当前 {{ item.stacks }} 层：</b>{{ item.tip.total }}
-        </div>
-        <div class="tip-duration">{{ item.tempNote ?? item.tip.duration }}</div>
-      </div>
     </div>
     <!-- 通用「临时层数」图标：只有同一状态永久、临时层数并存时才出现 -->
-    <div v-if="temps.length" class="tip-host group relative w-8 h-8 flex items-center justify-center rounded-md border-2 text-base cursor-help hover:z-30 is-buff" @mouseenter="placeTip">
+    <div
+      v-if="temps.length"
+      class="tip-host group relative w-8 h-8 flex items-center justify-center rounded-md border-2 text-base cursor-help hover:z-30 is-buff"
+      @mouseenter="(e: MouseEvent) => showTip(e, 'temp', 0)"
+      @mouseleave="hideTip"
+    >
       <Emoji e="⏳" />
       <span class="absolute -right-1.5 -bottom-1.5 min-w-4 px-1 rounded-full bg-slate-950 border border-slate-600 text-[10px] leading-4 text-center text-white font-bold">{{ total }}</span>
-      <div class="tip tip-buff">
+    </div>
+  </div>
+
+  <!-- 说明框：传送出舞台，position:fixed 画在最上层，不会被手牌盖住或被 overflow 裁掉 -->
+  <Teleport to="body">
+    <div
+      v-if="tip"
+      ref="tipEl"
+      class="tip"
+      :class="[tip.kind === 'buff' ? 'tip-buff' : 'tip-debuff', { on: tip.ready }]"
+      :data-side="tip.side"
+      :style="{ left: tip.x + 'px', top: tip.y + 'px' }"
+    >
+      <template v-if="tipItem">
+        <div class="tip-title">
+          <span class="text-base"><Emoji :e="tipItem.def.icon" /></span>
+          <span>{{ tipItem.def.name }}</span>
+          <span class="tip-kind">{{ tipItem.def.kind === 'buff' ? '增益' : '减益' }}</span>
+        </div>
+        <div class="tip-text">
+          <template v-if="!tipItem.tip.plain && tipItem.tip.perLayer !== tipItem.def.text"
+            ><b>每层：</b></template
+          >{{ tipItem.tip.perLayer }}
+        </div>
+        <div v-if="tipItem.tip.total !== undefined" class="tip-text tip-total">
+          <b>当前 {{ tipItem.stacks }} 层：</b>{{ tipItem.tip.total }}
+        </div>
+        <div class="tip-duration">{{ tipItem.tempNote ?? tipItem.tip.duration }}</div>
+      </template>
+      <template v-else>
         <div class="tip-title">
           <span class="text-base"><Emoji e="⏳" /></span>
           <span>临时层数</span>
           <span class="tip-kind">增益</span>
         </div>
-        <div v-for="t in temps" :key="t.key" class="tip-text"><Emoji :e="t.icon" /> {{ t.name }}：永久 {{ t.perm }}，临时 {{ t.temp }}（{{ tempText(t.temp, t.key) }}）</div>
+        <div v-for="t in temps" :key="t.key" class="tip-text">
+          <Emoji :e="t.icon" /> {{ t.name }}：永久 {{ t.perm }}，临时 {{ t.temp }}（{{ tempText(t.temp, t.key) }}）
+        </div>
         <div class="tip-duration">永久和临时层数同时存在的状态</div>
-      </div>
+      </template>
     </div>
-  </div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -166,23 +226,18 @@ function placeTip(e: MouseEvent) {
   box-shadow: 0 0 6px rgba(248, 113, 113, 0.35);
 }
 
+/* 传送到 body 的说明框：fixed + 最大 z-index，任何面板 / 手牌都盖不住；
+   坐标由 showTip 算好写进 left / top，方向只决定小三角的位置 */
 .tip {
-  --hide: translate(-50%, -4px);
-  --show: translate(-50%, 0);
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 50%;
-  z-index: 40;
+  position: fixed;
+  z-index: 2147483647;
   width: max-content;
   max-width: 13rem;
   padding: 0.5rem 0.7rem 0.55rem;
   text-align: left;
   pointer-events: none;
   opacity: 0;
-  transform: var(--hide);
-  transition:
-    opacity 0.08s,
-    transform 0.08s;
+  transition: opacity 0.08s;
   background: linear-gradient(180deg, #1e2540, #12162a);
   border: 1px solid var(--tip-color);
   border-radius: 8px;
@@ -190,11 +245,10 @@ function placeTip(e: MouseEvent) {
     0 0 0 1px rgba(0, 0, 0, 0.6),
     0 8px 20px rgba(0, 0, 0, 0.6);
 }
-.tip-host:hover .tip {
+.tip.on {
   opacity: 1;
-  transform: var(--show);
 }
-/* 小三角 */
+/* 小三角：贴向图标那一侧的边中点 */
 .tip::before {
   content: '';
   position: absolute;
@@ -207,26 +261,14 @@ function placeTip(e: MouseEvent) {
   border-left: 1px solid var(--tip-color);
   transform: translateX(-50%) rotate(45deg);
 }
-/* 方向：默认在下方，placeTip 悬浮时按可视区写入 data-side */
-.tip-host[data-side='top'] .tip {
-  --hide: translate(-50%, 4px);
-  top: auto;
-  bottom: calc(100% + 8px);
-}
-.tip-host[data-side='top'] .tip::before {
+.tip[data-side='top']::before {
   top: auto;
   bottom: -5px;
   border: 0;
   border-bottom: 1px solid var(--tip-color);
   border-right: 1px solid var(--tip-color);
 }
-.tip-host[data-side='right'] .tip {
-  --hide: translate(-4px, -50%);
-  --show: translate(0, -50%);
-  top: 50%;
-  left: calc(100% + 8px);
-}
-.tip-host[data-side='right'] .tip::before {
+.tip[data-side='right']::before {
   top: 50%;
   left: -5px;
   border: 0;
@@ -234,14 +276,7 @@ function placeTip(e: MouseEvent) {
   border-bottom: 1px solid var(--tip-color);
   transform: translateY(-50%) rotate(45deg);
 }
-.tip-host[data-side='left'] .tip {
-  --hide: translate(4px, -50%);
-  --show: translate(0, -50%);
-  top: 50%;
-  left: auto;
-  right: calc(100% + 8px);
-}
-.tip-host[data-side='left'] .tip::before {
+.tip[data-side='left']::before {
   top: 50%;
   left: auto;
   right: -5px;

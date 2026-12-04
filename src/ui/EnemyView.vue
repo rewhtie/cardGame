@@ -22,6 +22,8 @@ const props = defineProps<{
   splitting?: boolean
   /** 用于把意图里的牌 id 换成牌名 */
   cards?: Readonly<Record<string, CardDef>>
+  /** 由这只敌人的尸体转化出的随从（显示在铭牌最下方） */
+  minions?: readonly { hp: number }[]
 }>()
 
 const TIP_ICON: Record<Intent['type'], string> = {
@@ -184,7 +186,7 @@ const intentTip = computed(() => {
 
 <template>
   <div
-    class="flex flex-col items-center gap-2 p-2 transition-all duration-500"
+    class="relative flex flex-col items-center gap-2 px-2 pt-2 transition-all duration-500"
     :class="enemy.hp <= 0 && !enemy.pendingExplosion ? 'opacity-30 grayscale pointer-events-none delay-[700ms]' : ''"
   >
     <div v-if="splitting && enemy.hp > 0" class="text-lg font-bold text-purple-300">
@@ -262,7 +264,7 @@ const intentTip = computed(() => {
     </div>
     <div
       data-fx="sprite"
-      class="w-40 h-40 bg-transparent flex items-center justify-center text-5xl transition-all duration-150"
+      class="relative z-10 w-32 h-32 bg-transparent flex items-center justify-center text-4xl transition-all duration-150"
       :class="[
         sprite ? 'sprite-art' : 'rounded-full',
         enemy.pendingExplosion
@@ -288,50 +290,78 @@ const intentTip = computed(() => {
       />
       <span v-else :style="enemy.def.iconColor ? { color: enemy.def.iconColor, textShadow: '0 0 2px #e2e8f0, 0 0 16px currentColor', fontFamily: 'serif', fontWeight: '900', fontSize: '1.6em' } : undefined"><Emoji :e="enemy.def.icon ?? '🟢'" /></span>
     </div>
-    <div class="font-bold">{{ enemy.def.name }}</div>
-    <div v-if="enemy.pendingExplosion" class="text-xs text-amber-300">待爆炸 · 不可选择</div>
-    <HoverTip v-else-if="(enemy.statuses.guarded ?? 0) > 0 && enemy.hp > 0" icon="🛡" name="被保护" text="无法被单体攻击和单体技能选中，自动打出、随机目标也会跳过它；全体攻击照常命中。先打倒或等保护者行动后即可选中" color="#7dd3fc"><span class="text-xs text-sky-300">被保护 · 单体无法选中</span></HoverTip>
-    <HoverTip v-else-if="enemy.def.deathHealFamily" icon="💚" name="同族恢复" text="死亡时将其他存活同族恢复至满血；不复活尸体，不影响待爆炸单位" color="#86efac"><span class="text-xs text-green-300">死亡恢复存活同族</span></HoverTip>
-    <HoverTip v-else-if="enemy.def.delayedExplosion" icon="💣" name="延迟爆炸" text="支付多少生命，下一回合就以该值为基础伤害爆炸；直接被击杀时爆炸基础伤害为 0。待爆炸不算尸体，不能受到任何作用" color="#fbbf24"><span class="text-xs text-amber-300">延迟爆炸</span></HoverTip>
-    <span v-else-if="enemy.def.revival" class="text-xs text-purple-300">复活剩余 {{ Math.max(0, enemy.def.revival.limit - (enemy.revivesUsed ?? 0)) }} 次</span>
-    <div class="relative w-48 h-4">
-      <div class="w-full h-full bg-slate-700 rounded overflow-hidden">
+    <!-- 铭牌：模型下方，统一「名字 + 生命 → 血条 → buff」；绝对定位，不参与根节点高度。
+         宽度跟着怪物区的列宽走（--plate-w），数量多列被压扁时铭牌一起收窄，不会互相压字。
+         层级压在所有模型下面（模型 z-10）：怪物叠放时血条会被邻居的立绘盖住，
+         悬浮的那一列整列抬起（BattleView 的 .enemy-slot），铭牌再露出来 -->
+    <div class="fighter-plate" :style="{ width: 'var(--plate-w, 12rem)' }">
+      <div class="flex items-center justify-between gap-2 text-sm min-w-0">
+        <span class="font-bold truncate">{{ enemy.def.name }}</span>
+        <span class="whitespace-nowrap shrink-0">
+          <Emoji e="❤" /> {{ enemy.hp }}/{{ enemy.maxHpOverride ?? enemy.def.maxHp }}
+          <span v-if="enemy.stolenGold" class="ml-1 text-amber-300"
+            ><Emoji e="🪙" /> {{ enemy.stolenGold }}</span
+          >
+        </span>
+      </div>
+      <div class="relative w-full h-4">
+        <div class="w-full h-full bg-slate-700 rounded overflow-hidden">
+          <div
+            class="h-full transition-[width] duration-300"
+            :class="enemy.block > 0 ? 'bg-sky-400' : 'bg-red-500'"
+            :style="{ width: `${(enemy.hp / (enemy.maxHpOverride ?? enemy.def.maxHp)) * 100}%` }"
+          />
+        </div>
+        <!-- 防御盾牌在血条右侧、与血条垂直居中；绝对定位不影响血条自身居中，有防御时血条变蓝 -->
         <div
-          class="h-full transition-[width] duration-300"
-          :class="enemy.block > 0 ? 'bg-sky-400' : 'bg-red-500'"
-          :style="{ width: `${(enemy.hp / (enemy.maxHpOverride ?? enemy.def.maxHp)) * 100}%` }"
-        />
-      </div>
-      <!-- 防御盾牌在血条右侧、与血条垂直居中；绝对定位不影响血条自身居中，有防御时血条变蓝 -->
-      <div
-        v-if="enemy.block > 0"
-        class="absolute left-full -ml-3 -mt-1 top-1/2 -translate-y-1/2 w-10 h-10 drop-shadow-[0_0_6px_rgba(56,189,248,0.8)]"
-      >
-        <span class="absolute inset-0 flex items-center justify-center text-4xl leading-none"
-          ><Emoji e="🛡"
-        /></span>
-        <span
-          class="absolute inset-0 flex items-center justify-center text-xs leading-none font-black text-white [text-shadow:0_0_4px_#0c4a6e,0_0_4px_#0c4a6e]"
-          style="top: 9px"
-          >{{ enemy.block }}</span
+          v-if="enemy.block > 0"
+          class="absolute left-full -ml-3 -mt-1 top-1/2 -translate-y-1/2 w-10 h-10 drop-shadow-[0_0_6px_rgba(56,189,248,0.8)]"
         >
+          <span class="absolute inset-0 flex items-center justify-center text-4xl leading-none"
+            ><Emoji e="🛡"
+          /></span>
+          <span
+            class="absolute inset-0 flex items-center justify-center text-xs leading-none font-black text-white [text-shadow:0_0_4px_#0c4a6e,0_0_4px_#0c4a6e]"
+            style="top: 9px"
+            >{{ enemy.block }}</span
+          >
+        </div>
+      </div>
+      <StatusIcons :statuses="enemy.statuses" />
+      <!-- 状态提示放在铭牌最下方：同一排敌人的血条与 buff 才不会高低不齐 -->
+      <div v-if="enemy.pendingExplosion" class="text-center text-xs text-amber-300">待爆炸 · 不可选择</div>
+      <HoverTip v-else-if="(enemy.statuses.guarded ?? 0) > 0 && enemy.hp > 0" icon="🛡" name="被保护" text="无法被单体攻击和单体技能选中，自动打出、随机目标也会跳过它；全体攻击照常命中。先打倒或等保护者行动后即可选中" color="#7dd3fc"><span class="text-xs text-sky-300">被保护 · 单体无法选中</span></HoverTip>
+      <HoverTip v-else-if="enemy.def.deathHealFamily" icon="💚" name="同族恢复" text="死亡时将其他存活同族恢复至满血；不复活尸体，不影响待爆炸单位" color="#86efac"><span class="text-xs text-green-300">死亡恢复存活同族</span></HoverTip>
+      <HoverTip v-else-if="enemy.def.delayedExplosion" icon="💣" name="延迟爆炸" text="支付多少生命，下一回合就以该值为基础伤害爆炸；直接被击杀时爆炸基础伤害为 0。待爆炸不算尸体，不能受到任何作用" color="#fbbf24"><span class="text-xs text-amber-300">延迟爆炸</span></HoverTip>
+      <span v-else-if="enemy.def.revival" class="text-center text-xs text-purple-300">复活剩余 {{ Math.max(0, enemy.def.revival.limit - (enemy.revivesUsed ?? 0)) }} 次</span>
+      <!-- 随从占据被转化的尸体位置 -->
+      <div
+        v-for="(m, mi) in minions"
+        :key="'m' + mi"
+        class="text-center text-sm text-emerald-300"
+      >
+        <Emoji e="🌿" /> 随从 {{ m.hp }}/20
       </div>
     </div>
-    <div class="text-sm">
-      <Emoji e="❤" /> {{ enemy.hp }}/{{ enemy.maxHpOverride ?? enemy.def.maxHp }}
-      <span v-if="enemy.stolenGold" class="ml-2 text-amber-300"
-        ><Emoji e="🪙" /> {{ enemy.stolenGold }}</span
-      >
-    </div>
-    <StatusIcons :statuses="enemy.statuses" />
   </div>
 </template>
 
 <style scoped>
+/* 铭牌：挂在模型正下方（根节点只有上内边距，padding-box 的底边就是立绘脚底，与玩家脚底齐平），不参与根节点高度 */
+.fighter-plate {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 /* 手绘立绘：用 drop-shadow 沿轮廓发光，替代圆形 ring */
 .sprite-art {
-  width: 11rem;
-  height: 11rem;
+  width: 9rem;
+  height: 9rem;
   filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.65));
 }
 .sprite-img {

@@ -16,7 +16,8 @@ export function useCardDrag(opts: {
   const livingCount = computed(() => opts.state().enemies.filter((e) => e.hp > 0).length)
 
   // ---- 拖拽出牌：把卡牌拖到敌人身上打出；自身牌拖到手牌区以上松手即可 ----
-  const DRAG_THRESHOLD = 6
+  /** 超过这个位移才算拖拽；取 10 而不是 6：点一下手抖几像素不该被当成拖拽，否则松手时既不打出也没反馈 */
+  const DRAG_THRESHOLD = 10
   /** 手牌区上沿（设计像素）；松手位置高于此线，自身牌才会打出 */
   const HAND_TOP = 470
 
@@ -109,7 +110,10 @@ export function useCardDrag(opts: {
     d.x = p.x
     d.y = p.y
     if (!d.active && Math.hypot(p.x - d.startX, p.y - d.startY) > DRAG_THRESHOLD) d.active = true
-    hoverEnemy.value = d.active ? enemyUnder(e.clientX, e.clientY) : null
+    // 只有需要指定敌人的牌才判目标：自身牌往上拖时扫过怪物，怪物不该亮起来
+    const card = opts.state().cards[opts.state().hand[d.index] ?? '']
+    hoverEnemy.value =
+      d.active && card?.target === 'enemy' ? enemyUnder(e.clientX, e.clientY) : null
     drag.value = { ...d }
   }
 
