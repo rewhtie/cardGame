@@ -875,13 +875,13 @@
       "role": "elite",
       "nativeStage": 2,
       "maxHp": 95,
-      "startStatuses": { "environPoison": 3, "regrowPoison": 1, "assimilatePoison": 1, "infectPoison": 1 },
+      "startStatuses": { "environPoison": 2, "regrowPoison": 1, "assimilatePoison": 1, "infectPoison": 1 },
       "intents": [
-        { "type": "attack", "damage": 7, "hits": 3, "also": [{ "type": "debuff", "status": "vulnerable", "stacks": 2 }] },
-        { "type": "buff", "status": "woundSpawn", "stacks": 1, "also": [{ "type": "attack", "damage": 10 }] },
-        { "type": "attack", "damage": 16, "also": [{ "type": "addCards", "cardId": "debris", "count": 2 }] },
-        { "type": "debuff", "status": "weak", "stacks": 2, "also": [{ "type": "debuff", "status": "frail", "stacks": 2 }, { "type": "attack", "damage": 8 }] },
-        { "type": "defend", "block": 18, "also": [{ "type": "buff", "status": "thorns", "stacks": 3, "untilNextAction": true }] }
+        { "type": "attack", "damage": 3, "hits": 3 },
+        { "type": "buff", "status": "woundSpawn", "stacks": 1, "also": [{ "type": "attack", "damage": 3 }] },
+        { "type": "attack", "damage": 3, "also": [{ "type": "addCards", "cardId": "debris", "count": 2 }] },
+        { "type": "debuff", "status": "weak", "stacks": 2, "also": [{ "type": "attack", "damage": 3 }] },
+        { "type": "defend", "block": 12 }
       ]
     }
   ],

@@ -42,7 +42,7 @@
 | lock | 锁 | 精英（第 2 大层原生数值） |  | 80 |  | 1. 给你 2 层 weak；给你 1 层 attackLock<br>2. 攻击 3×6<br>3. 攻击 3×4；给你 2 层 weak<br>4. 防御 15<br>5. 攻击 12；给你 1 层 attackLock |  |
 | glyph-wrong | 讹 | 普通（第 2 大层原生数值） | 1.5 | 50 | swindle×1 | 1. 攻击 7；往抽牌堆随机位置塞 1 张 iou<br>2. 自身 1 层 extort（到下次行动前）<br>3. 攻击 4×2<br>4. 给你 2 层 frail；往弃牌堆塞 2 张 iou |  |
 | glyph-burn | 焚 | 普通（第 2 大层原生数值） | 2 | 46 | environBurn×3、regrowBurn×1、assimilateBurn×1、reformBurn×1、barricade×45 | 1. 给你 4 层 burn<br>2. 攻击 1×2<br>3. 攻击 6；往弃牌堆塞 1 张 burn<br>4. 给你 3 层 burn；攻击 3 |  |
-| elite-etch | 蚀 | 精英（第 2 大层原生数值） |  | 95 | environPoison×3、regrowPoison×1、assimilatePoison×1、infectPoison×1 | 1. 攻击 7×3；给你 2 层 vulnerable<br>2. 自身 1 层 woundSpawn；攻击 10<br>3. 攻击 16；往弃牌堆塞 2 张 debris<br>4. 给你 2 层 weak；给你 2 层 frail；攻击 8<br>5. 防御 18；自身 3 层 thorns（到下次行动前） |  |
+| elite-etch | 蚀 | 精英（第 2 大层原生数值） |  | 95 | environPoison×2、regrowPoison×1、assimilatePoison×1、infectPoison×1 | 1. 攻击 3×3<br>2. 自身 1 层 woundSpawn；攻击 3<br>3. 攻击 3；往弃牌堆塞 2 张 debris<br>4. 给你 2 层 weak；攻击 3<br>5. 防御 12 |  |
 
 ## 固定遭遇
 

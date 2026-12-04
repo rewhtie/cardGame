@@ -93,5 +93,5 @@ export const swordSaintWhite: Card[] = [
     .damage(3)
     .applyStatus('burn', 3, 'target')
     .reward()
-    .upgrade((u) => u.damage(4).applyStatus('burn', 5, 'target')),
+    .upgrade((u) => u.damage(6).applyStatus('burn', 5, 'target')),
 ]

@@ -7,7 +7,7 @@ import type { BattleState, EnemyDef } from '@/engine/types'
 
 // 临时探针：单独看「蚀」的输出。玩家不出牌，每回合固定拿 block 点格挡，逐回合记录
 const etch = enemyCatalog.find((e) => e.def.id === 'elite-etch')!.def
-const TURNS = 10
+const TURNS = 20
 
 function describe(e: BattleState['enemies'][number], s: BattleState) {
   const it = currentIntent(e, s.enemies)
@@ -23,9 +23,10 @@ function describe(e: BattleState['enemies'][number], s: BattleState) {
     .join('+')
 }
 
-function run(label: string, enemy: EnemyDef, blockPerTurn: number) {
+function run(label: string, enemy: EnemyDef, blockPerTurn: number, enemyStartHp?: number) {
   let s = createBattle({ seed: 1, deck: Array(10).fill('strike'), enemies: [enemy], cards, playerMaxHp: 999 }).state
-  const lines = [`\n--- ${label}，每回合格挡 ${blockPerTurn} ---`, '回合 | 意图 | 攻击掉血(被挡) | 中毒掉血 | 回合后你中毒 | 蚀力量 | 蚀回血 | 蚀血量']
+  if (enemyStartHp !== undefined) s.enemies[0]!.hp = enemyStartHp
+  const lines = [`\n--- ${label}，每回合格挡 ${blockPerTurn}，起始血量 ${s.enemies[0]!.hp} ---`, '回合 | 意图 | 攻击掉血(被挡) | 中毒掉血 | 回合后你中毒 | 蚀力量 | 蚀中毒 | 蚀回血 | 蚀血量']
   let atkTotal = 0
   let poiTotal = 0
   for (let t = 1; t <= TURNS && s.phase === 'player'; t++) {
@@ -51,7 +52,7 @@ function run(label: string, enemy: EnemyDef, blockPerTurn: number) {
     poiTotal += poi
     s = state
     const e2 = s.enemies[0]!
-    lines.push(`${t} | ${intent} | ${atk}(${blocked}) | ${poi} | ${s.player.statuses.poison ?? 0} | ${e2.statuses.strength ?? 0} | ${heal} | ${e2.hp}`)
+    lines.push(`${t} | ${intent} | ${atk}(${blocked}) | ${poi} | ${s.player.statuses.poison ?? 0} | ${e2.statuses.strength ?? 0} | ${e2.statuses.poison ?? 0} | ${heal} | ${e2.hp}`)
   }
   lines.push(`合计：攻击 ${atkTotal}，中毒 ${poiTotal}，总计 ${atkTotal + poiTotal}`)
   return lines.join('\n')
@@ -62,7 +63,9 @@ it('蚀单体表现', () => {
   console.log([
     `开局状态：${JSON.stringify(etch.startStatuses)}  血量 ${etch.maxHp}`,
     run('新版蚀', etch, 0),
+    run('新版蚀', etch, 6),
     run('新版蚀', etch, 12),
+    run('新版蚀（半血看再生）', etch, 12, 40),
     run('新版蚀（去掉感染）', noInfect, 12),
     run('旧版蚀（伤口滋生）', { ...etch, startStatuses: { woundSpawn: 1 } }, 12),
   ].join('\n'))
