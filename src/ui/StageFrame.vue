@@ -1,9 +1,22 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { enterBrowserFullscreen } from '@/platform/window'
+import { setStageLayout } from '@/composables/useStageLayout'
 import { DESIGN_SIZE, fitScale } from '@/settings/settings'
+
+/**
+ * 紧凑模式（手机横屏）：按宽度铺满，设计高度跟着视口走，而不是死守 720。
+ * 844×390 的手机横屏：等比缩放只能到 0.54（上下留黑边），按宽度铺满能到 0.63，字面大一圈。
+ * 设计高度压到 600 就停：再矮会让战斗舞台装不下立绘，宁可左右留一点黑边。
+ * 高度上限 640：桌面窗口矮到这个程度也别套手机那套，避免普通横屏窗口莫名变形。
+ */
+const COMPACT_MIN_H = 600
+const COMPACT_MAX_H = 640
 
 const frame = ref<HTMLElement | null>(null)
 const scale = ref(1)
+/** 设计画布高度：普通模式恒为 720，紧凑模式下 = 视口高 / 缩放，夹在 600–720 */
+const designHeight = ref(DESIGN_SIZE.height)
 const viewportStyle = ref<Record<string, string>>({})
 let observer: ResizeObserver | undefined
 let mobileQuery: MediaQueryList | undefined
@@ -15,30 +28,26 @@ function updateOrientation() {
   portraitMobile.value = !!mobileQuery?.matches && window.innerHeight > window.innerWidth
 }
 
+/** 输入设备变化（接上鼠标 / 拔掉键盘）会改变是否有触摸，紧凑模式要跟着重算 */
+function onMediaChange() {
+  updateOrientation()
+  updateScale()
+}
+
 async function enterLandscape() {
   if (entering.value) return
   entering.value = true
   try {
-    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-      try {
-        await document.documentElement.requestFullscreen()
-      } catch {
-        orientationHint.value = '浏览器不支持自动全屏，请手动将手机横过来。'
-      }
-    }
-    const orientation = screen.orientation as ScreenOrientation & {
-      lock?: (orientation: 'landscape') => Promise<void>
-    }
-    if (orientation?.lock) {
-      try {
-        await orientation.lock('landscape')
-      } catch {
-        orientationHint.value = '请关闭手机的方向锁定，再手动横屏游玩。'
-      }
-    } else {
-      orientationHint.value = '请关闭手机的方向锁定，再手动横屏游玩。'
-    }
+    const result = await enterBrowserFullscreen()
+    orientationHint.value =
+      result === 'unsupported'
+        ? '当前浏览器不支持网页全屏，请手动将手机横过来，或先「添加到主屏幕」。'
+        : result === 'blocked'
+          ? '浏览器拒绝了全屏请求，请手动将手机横过来。'
+          : '如果画面没有横过来，请手动旋转手机（或关闭方向锁定）。'
+    // 全屏后视口尺寸会立刻变化，主动重算一次，不等 ResizeObserver
     updateViewport()
+    updateScale()
   } finally {
     entering.value = false
   }
@@ -48,9 +57,29 @@ function updateScale() {
   const el = frame.value
   if (!el) return
   const css = getComputedStyle(el)
-  const width = el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)
-  const height = el.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom)
-  scale.value = fitScale(Math.max(1, width), Math.max(1, height))
+  const width = Math.max(
+    1,
+    el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight),
+  )
+  const height = Math.max(
+    1,
+    el.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom),
+  )
+  // 触摸屏 + 横屏 + 矮视口 = 手机横屏，走紧凑模式
+  const compact = !!mobileQuery?.matches && width > height && height < COMPACT_MAX_H
+  if (compact) {
+    // 先按宽度铺满；设计高度不够 600 就退回到按高度缩放，宁可两边留黑边也不让内容溢出
+    const next = Math.min(width / DESIGN_SIZE.width, height / COMPACT_MIN_H)
+    scale.value = next
+    designHeight.value = Math.max(
+      COMPACT_MIN_H,
+      Math.min(DESIGN_SIZE.height, height / next),
+    )
+  } else {
+    scale.value = fitScale(width, height)
+    designHeight.value = DESIGN_SIZE.height
+  }
+  setStageLayout({ compact, designHeight: designHeight.value })
 }
 
 function updateViewport() {
@@ -64,11 +93,18 @@ function updateViewport() {
   }
 }
 
+/** 进出网页全屏：视口尺寸会变，尺度和可视区都要重算（ResizeObserver 兜底，这里主动一次） */
+function onFullscreenChange() {
+  updateViewport()
+  updateScale()
+}
+
 onMounted(() => {
   mobileQuery = window.matchMedia('(any-pointer: coarse)')
-  mobileQuery.addEventListener('change', updateOrientation)
+  mobileQuery.addEventListener('change', onMediaChange)
   window.addEventListener('orientationchange', updateViewport)
-  document.addEventListener('fullscreenchange', updateViewport)
+  document.addEventListener('fullscreenchange', onFullscreenChange)
+  document.addEventListener('webkitfullscreenchange', onFullscreenChange)
   observer = new ResizeObserver(updateScale)
   if (frame.value) observer.observe(frame.value)
   updateViewport()
@@ -78,9 +114,10 @@ onMounted(() => {
   window.visualViewport?.addEventListener('scroll', updateViewport)
 })
 onBeforeUnmount(() => {
-  mobileQuery?.removeEventListener('change', updateOrientation)
+  mobileQuery?.removeEventListener('change', onMediaChange)
   window.removeEventListener('orientationchange', updateViewport)
-  document.removeEventListener('fullscreenchange', updateViewport)
+  document.removeEventListener('fullscreenchange', onFullscreenChange)
+  document.removeEventListener('webkitfullscreenchange', onFullscreenChange)
   observer?.disconnect()
   window.removeEventListener('resize', updateViewport)
   window.visualViewport?.removeEventListener('resize', updateViewport)
@@ -89,7 +126,7 @@ onBeforeUnmount(() => {
 
 const stageStyle = computed(() => ({
   width: `${DESIGN_SIZE.width}px`,
-  height: `${DESIGN_SIZE.height}px`,
+  height: `${designHeight.value}px`,
   transform: `scale(${scale.value})`,
 }))
 </script>

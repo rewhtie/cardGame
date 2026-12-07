@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import Emoji from '@/ui/Emoji.vue'
 import { cheatsEnabled } from '@/composables/useGodMode'
+import { useStageLayout } from '@/composables/useStageLayout'
 import { characterById } from '@/data/characters'
 import { willSplit } from '@/engine/effects'
+import { describeHandCard } from './handCard'
 import AimArrow from './AimArrow.vue'
 import CardAddFx from './CardAddFx.vue'
+import CardView from './CardView.vue'
 import CharacterView from './CharacterView.vue'
 import EnemyView from './EnemyView.vue'
 import HandView from './HandView.vue'
@@ -23,6 +26,7 @@ import { useCardDrag } from './battle/useCardDrag'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { fxReset, lag, whenFxIdle } from '@/composables/useFx'
 import { currentIntent, intentIndexAt } from '@/engine/intents'
+import { DESIGN_SIZE } from '@/settings/settings'
 import type { Action, BattleState } from '@/engine/types'
 
 const props = defineProps<{
@@ -49,13 +53,48 @@ const vignette = ref<HTMLElement | null>(null)
 const fx = useBattleFx({ cards, root, playerEl, blockEl, energyEl, vignette })
 const { toStage, floaters, addedCards } = fx
 const { mentalFx, overloadFx, spearFx, resetCinema } = useBattleCinema({ cards, fx })
-const { HAND_TOP, drag, hoverEnemy, pickMode, pickable, dragAimsEnemy, onPress, livingCount } =
+const { HAND_TOP, drag, hoverEnemy, preview, closePreview, pickMode, pickable, dragAimsEnemy, onPress, livingCount } =
   useCardDrag({
     state: () => props.state,
     readonly: () => !!props.readonly,
     toStage,
     emit: (action) => emit('action', action),
   })
+
+/** 手机横屏的紧凑画布：战斗里要收紧顶栏让位、站位间距，见下方模板与样式 */
+const { compact, designHeight } = useStageLayout()
+
+/**
+ * 画布真的被压矮了才收紧间距。
+ * 平板横屏也会命中紧凑模式，但那里 720 装得下，designHeight 仍是 720，不该白白收紧。
+ */
+const tight = computed(() => compact.value && designHeight.value < DESIGN_SIZE.height)
+
+/** 舞台底部给铭牌的预留：紧凑模式少留一点，把高度还给立绘 */
+const plateGap = computed(() => {
+  if (tight.value) return commandCards.value.length ? '56px' : '84px'
+  return commandCards.value.length ? '60px' : '100px'
+})
+
+/** 长按预览的牌：与手牌渲染共用 describeHandCard，卡面数字完全一致 */
+const previewItem = computed(() => {
+  const p = preview.value
+  if (!p) return null
+  const id = props.state.hand[p.index]
+  const card = id ? props.state.cards[id] : undefined
+  if (!id || !card) return null
+  return describeHandCard({
+    state: props.state,
+    card,
+    index: p.index,
+    handId: id,
+    energy: props.state.player.energy,
+  })
+})
+/** 预览牌按画布高度放大：卡面 208px 高，目标占视口 70%，夹在 1.8–3 倍之间 */
+const previewScale = computed(() =>
+  Math.min(3, Math.max(1.8, (designHeight.value * 0.7) / 208)),
+)
 
 const openPile = ref<'draw' | 'discard' | 'exhaust' | null>(null)
 const pileView = computed(() => {
@@ -190,7 +229,8 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="root"
-    class="relative w-full h-full overflow-hidden flex flex-col px-6 pb-6 pt-36 theme-bg text-slate-100"
+    class="relative w-full h-full overflow-hidden flex flex-col px-6 pb-6 theme-bg text-slate-100"
+    :class="tight ? 'pt-32' : 'pt-36'"
   >
     <MentalOverloadFx
       v-if="mentalFx"
@@ -230,7 +270,7 @@ onBeforeUnmount(() => {
          有指挥牌时舞台被压低，预留同步缩短，怪物意图才始终停在状态栏下方 -->
     <div
       class="stage relative flex-1 min-h-0 flex items-end justify-between gap-8 px-20"
-      :style="{ '--plate-gap': commandCards.length ? '60px' : '100px' }"
+      :style="{ '--plate-gap': plateGap, '--plate-lift': tight ? '1rem' : '2.25rem' }"
     >
 
       <div class="fighter shrink-0">
@@ -244,7 +284,7 @@ onBeforeUnmount(() => {
               ><Emoji e="❤" /> {{ playerHp }}/{{ state.player.maxHp }}</span
             >
           </div>
-          <div class="relative w-full h-4">
+          <div class="relative w-full h-2.5">
             <div class="w-full h-full bg-slate-700 rounded overflow-hidden">
               <div
                 class="h-full transition-[width] duration-300"
@@ -422,6 +462,28 @@ onBeforeUnmount(() => {
       </text>
     </svg>
 
+    <!-- 长按放大预览：手机上没法悬浮，按住手牌 420ms 摊开放大，点任意处关闭。
+         铺满整屏并吃掉点击，关闭预览的那一下不会误打到手牌 -->
+    <div
+      v-if="previewItem"
+      class="absolute inset-0 z-40 flex items-center justify-center bg-black/80"
+      @pointerdown.stop="closePreview"
+    >
+      <div :style="{ transform: `scale(${previewScale})` }">
+        <CardView
+          :card="previewItem.card"
+          :playable="previewItem.playable"
+          :cost="previewItem.cost"
+          :progress="previewItem.progress"
+          :statuses="state.player.statuses"
+          :damages="previewItem.damages"
+        />
+      </div>
+      <div class="absolute bottom-6 left-1/2 -translate-x-1/2 text-sm text-slate-400">
+        点击任意处关闭
+      </div>
+    </div>
+
     <!-- 受击红色暗角 -->
     <div
       ref="vignette"
@@ -459,10 +521,10 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* 舞台：底部预留铭牌高度（--plate-gap 由模板按有没有指挥牌给出）；
-   再统一垫高 2.25rem（36px = 原 1rem + 额外上移 20px），让人物 / 怪物整体离手牌远一点，铭牌和 buff 说明不贴着手牌。
+   再垫一道 --plate-lift（普通 2.25rem，手机紧凑 1rem），让人物 / 怪物离手牌远一点，铭牌和 buff 说明不贴着手牌。
    isolation: isolate 把舞台内各列的层级关在舞台里：抬起的怪物列压不过手牌，也压不过飘字 */
 .stage {
-  padding-bottom: calc(var(--plate-gap, 100px) + 2.25rem);
+  padding-bottom: calc(var(--plate-gap, 100px) + var(--plate-lift, 2.25rem));
   isolation: isolate;
 }
 

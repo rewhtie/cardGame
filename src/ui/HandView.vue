@@ -1,10 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import CardView from './CardView.vue'
-import { progressOf } from '@/engine/enchant'
-import { previewDamage } from '@/engine/preview'
-import { displayCost } from '@/engine/swordSaint'
-import { cardPlayBlock } from '@/engine/cardRules'
+import { describeHandCard } from './handCard'
 import type { BattleState, CardDef } from '@/engine/types'
 
 const props = defineProps<{
@@ -68,26 +65,16 @@ const items = computed(() =>
   props.hand.flatMap((id, index) => {
     const card = props.cards[id]
     if (!card) return []
-    const cost = displayCost(props.state, card)
     return [
-      {
+      describeHandCard({
+        state: props.state,
         card,
         index,
-        cost,
-        progress: props.state.evolveCounts?.[id] ?? progressOf(id),
+        handId: id,
+        energy: props.energy,
         // 只有被拖拽的牌知道瞄准的是哪个敌人；其余牌按无目标预览
-        damages: previewDamage(
-          props.state,
-          card,
-          props.draggingIndex === index ? props.targetIndex : undefined,
-          props.energy,
-        ),
-        playable:
-          !card.unplayable &&
-          !cardPlayBlock(props.state, card) &&
-          (cost === 'X' || cost <= props.energy),
-        blockedReason: cardPlayBlock(props.state, card),
-      },
+        targetIndex: props.draggingIndex === index ? props.targetIndex : undefined,
+      }),
     ]
   }),
 )

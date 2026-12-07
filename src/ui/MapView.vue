@@ -2,6 +2,7 @@
 import Emoji from '@/ui/Emoji.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useGodMode } from '@/composables/useGodMode'
+import { useStageLayout } from '@/composables/useStageLayout'
 import { findNode, type MapNode, type NodeType } from '@/engine/map'
 import { reachableIds, type RunState } from '@/engine/run'
 import type { EnemyDef } from '@/engine/types'
@@ -55,7 +56,6 @@ function clearEnemyPick() {
 }
 
 const VIEW_W = 1280
-const VIEW_H = 720
 const LEGEND_W = 200
 const CENTER_X = (VIEW_W - LEGEND_W) / 2
 const COL_GAP = 100
@@ -64,6 +64,9 @@ const ROW_GAP = 120
 const PAD_Y = 110
 const NODE_R = 18
 const DRAG_THRESHOLD = 5
+/** 地图可视高度跟着画布走：手机横屏的画布会压到 600–720，滚动范围要按真实高度算 */
+const { designHeight } = useStageLayout()
+const VIEW_H = designHeight
 /** 路标对话框宽度：图标 + 标题字数 */
 const bubbleW = (title: string) => 40 + title.length * 13
 
@@ -112,7 +115,7 @@ const LEGEND_ORDER: NodeType[] = [
 ]
 
 const mapHeight = computed(() => props.run.map.boss.floor * ROW_GAP + PAD_Y * 2)
-const maxScroll = computed(() => Math.max(0, mapHeight.value - VIEW_H))
+const maxScroll = computed(() => Math.max(0, mapHeight.value - VIEW_H.value))
 
 /** 向上滚动的距离（设计像素），0 表示显示地图顶部 */
 const scrollY = ref(0)
@@ -174,11 +177,13 @@ const edges = computed(() =>
 function focusNode(id: string | null) {
   const node = id ? findNode(props.run.map, id) : props.run.map.floors[0]?.[0]
   if (!node) return
-  scrollY.value = clamp(pos(node).y - VIEW_H / 2)
+  scrollY.value = clamp(pos(node).y - VIEW_H.value / 2)
 }
 
 onMounted(() => focusNode(props.run.current))
 watch(() => props.run.current, focusNode)
+// 画布高度在两套布局之间切换时，原来的滚动位置可能已经越界
+watch(VIEW_H, () => (scrollY.value = clamp(scrollY.value)))
 
 // ---- 拖拽 / 滚轮 ----
 let dragging = false

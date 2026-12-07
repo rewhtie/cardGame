@@ -42,7 +42,7 @@ export const characters: CharacterDef[] = [
     allCards: [...new Set(['strike', 'defend', ...classAllIds.doctor!, ...colorlessAllIds])],
     rewardCards: [...classRewardIds.doctor!, ...colorlessRewardIds],
     relics: ['bandaging'],
-    exclusiveRelics: ['abandonBadge', 'scalpel', 'caseFile', 'boneUrn', 'ravenMask', 'herbalSachet', 'vaccine', 'petriDish', 'surgicalKit', 'shroud'],
+    exclusiveRelics: ['abandonBadge', 'scalpel', 'caseFile', 'boneUrn', 'ravenMask', 'herbalSachet', 'vaccine', 'petriDish', 'surgicalKit', 'shroud', 'toxinSac', 'plagueBell', 'medicineChest', 'sickbedAmulet'],
   },
   {
     id: 'swordSaint',

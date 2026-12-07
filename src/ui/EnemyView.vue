@@ -304,7 +304,7 @@ const intentTip = computed(() => {
           >
         </span>
       </div>
-      <div class="relative w-full h-4">
+      <div class="relative w-full h-2.5">
         <div class="w-full h-full bg-slate-700 rounded overflow-hidden">
           <div
             class="h-full transition-[width] duration-300"
