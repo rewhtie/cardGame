@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { options, reduced } from '@/vfx/game'
 import Emoji from '@/ui/Emoji.vue'
 import { computed, ref } from 'vue'
 import { useRun } from '@/composables/useRun'
@@ -199,6 +200,16 @@ function isCurrent(width: number, height: number) {
 
         <template v-else>
           <section class="plaque">
+            <div class="plaque-head"><span class="row-title">像素特效</span><span v-if="reduced" class="hint">系统已开启减少动态效果</span></div>
+            <div class="seg">
+              <button v-for="(label, i) in ['关闭', '精简', '丰富']" :key="i" class="seg-item" :class="{on: options.quality === i}" @click="options.quality = i">{{ label }}</button>
+            </div>
+            <div class="plaque-head"><span class="row-title">战斗动作速度</span></div>
+            <div class="seg">
+              <button v-for="v in [1, 1.5, 2]" :key="v" class="seg-item" :class="{on: options.speed === v}" @click="options.speed = v">{{ v }}×</button>
+            </div>
+          </section>
+          <section class="plaque">
             <div class="plaque-head"><span class="row-title">显示模式</span></div>
             <div class="seg">
               <button
@@ -258,6 +269,8 @@ function isCurrent(width: number, height: number) {
     0 0 40px rgba(217, 119, 6, 0.25);
 }
 .body {
+  max-height: 32rem;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;

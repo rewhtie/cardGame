@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Emoji from '@/ui/Emoji.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { cards, colorlessAllIds } from '@/data/cards'
 import { characters } from '@/data/characters'
 import { potions, relics } from '@/data/items'
@@ -11,6 +11,9 @@ import { useRun } from '@/composables/useRun'
 import { useDevHotState } from '@/composables/useDevHotState'
 import CardPanel from './CardPanel.vue'
 import UpgradableCard from './UpgradableCard.vue'
+
+const FxGallery = defineAsyncComponent(() => import('./vfx/FxGallery.vue'))
+const showFx = ref(false)
 
 defineEmits<{ close: [] }>()
 
@@ -101,7 +104,8 @@ function grant(kind: 'card' | 'potion' | 'relic', id: string) {
 </script>
 
 <template>
-  <div class="absolute inset-0 z-30 bg-black/85 flex items-center justify-center p-8">
+  <FxGallery v-if="showFx" @close="showFx = false" />
+  <div v-else class="absolute inset-0 z-30 bg-black/85 flex items-center justify-center p-8">
     <!-- 左侧职业栏：平时收起只露出图标，悬停时整条伸出并显示名称 -->
     <nav class="rail" aria-label="职业筛选">
       <button class="rail-item" :class="{ active: charId === null }" @click="charId = null">
@@ -135,6 +139,7 @@ function grant(kind: 'card' | 'potion' | 'relic', id: string) {
         >
           {{ t.label }}（{{ count(t.value) }}）
         </button>
+        <button class="tab" @click="showFx = true">特效图鉴</button>
       </template>
 
       <div v-if="isCardTab" class="flex flex-wrap justify-center content-start gap-4">

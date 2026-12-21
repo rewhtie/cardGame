@@ -1,0 +1,351 @@
+{
+  "moves": {
+    "title": "招式",
+    "names": {
+      "arrow-shot": "射箭",
+      "dash-strike": "突进斩",
+      "earth-stomp": "大地践踏",
+      "fireball-throw": "投掷火球",
+      "ground-pound": "震地重拳",
+      "holy-smite": "神圣裁决",
+      "ice-lance-throw": "投掷冰枪",
+      "lightning-call": "引雷术",
+      "meteor-call": "陨星召唤",
+      "pistol-shots": "手枪连射",
+      "rocket-launcher": "火箭发射",
+      "sword-combo": "剑术连招"
+    }
+  },
+  "fire": {
+    "title": "火焰",
+    "names": {
+      "brazier": "火盆",
+      "campfire": "篝火",
+      "candle": "烛火",
+      "fire-breath": "火焰吐息",
+      "fire-ring": "火环",
+      "fire-tornado": "火焰龙卷",
+      "fireball": "火球",
+      "flame-pillar": "烈焰之柱",
+      "flamethrower": "喷火器",
+      "meteor": "陨石",
+      "spirit-flame": "灵魂之火",
+      "torch": "火把"
+    }
+  },
+  "explosions": {
+    "title": "爆炸",
+    "names": {
+      "barrel-explosion": "木桶爆炸",
+      "big-explosion": "大爆炸",
+      "cartoon-pow": "漫画爆破",
+      "dirt-explosion": "泥土爆裂",
+      "firework-burst": "烟花绽放",
+      "firework-rocket": "烟花升空",
+      "grenade": "手雷",
+      "implosion": "内爆",
+      "nuke": "核爆",
+      "plasma-explosion": "等离子爆炸",
+      "small-explosion": "小爆炸",
+      "smoke-bomb": "烟雾弹"
+    }
+  },
+  "water": {
+    "title": "水流",
+    "names": {
+      "bubbles": "气泡",
+      "drip": "滴水",
+      "fountain": "喷泉",
+      "geyser": "间歇泉",
+      "rain-splash": "雨滴飞溅",
+      "ripples": "涟漪",
+      "splash": "水花",
+      "water-jet": "水柱",
+      "water-orb": "水球",
+      "waterfall": "瀑布",
+      "wave-crash": "巨浪",
+      "whirlpool": "漩涡"
+    }
+  },
+  "ice": {
+    "title": "冰霜",
+    "names": {
+      "blizzard-vortex": "暴雪漩涡",
+      "freeze": "冰封",
+      "frost-breath": "寒霜吐息",
+      "frost-nova": "冰霜新星",
+      "ice-crystal": "冰晶",
+      "ice-lance": "冰枪",
+      "ice-shatter": "冰块碎裂",
+      "ice-spikes": "冰刺",
+      "icicle-fall": "冰锥坠落",
+      "snowflake-burst": "雪花迸发"
+    }
+  },
+  "lightning": {
+    "title": "雷电",
+    "names": {
+      "ball-lightning": "球状闪电",
+      "chain-lightning": "连锁闪电",
+      "charge-up": "蓄电",
+      "electrified": "触电",
+      "lightning-strike": "落雷",
+      "plasma-ball": "等离子球",
+      "spark-arc": "火花电弧",
+      "storm-cloud": "雷云",
+      "tesla-coil": "特斯拉线圈",
+      "thunderclap": "霹雳",
+      "zap-hit": "电击命中"
+    }
+  },
+  "scifi": {
+    "title": "科幻",
+    "names": {
+      "emp-blast": "电磁脉冲",
+      "energy-core": "能量核心",
+      "force-field": "力场护盾",
+      "glitch": "信号故障",
+      "hologram": "全息投影",
+      "jetpack": "喷气背包",
+      "laser-grid": "激光网",
+      "scanner": "扫描仪",
+      "teleporter-pad": "传送台",
+      "tractor-beam": "牵引光束",
+      "warp-in": "跃迁进入",
+      "warp-out": "跃迁离开"
+    }
+  },
+  "melee": {
+    "title": "近战",
+    "names": {
+      "claw-swipe": "利爪挥击",
+      "dagger-flurry": "匕首乱舞",
+      "double-slash": "双重斩击",
+      "hammer-smash": "重锤猛击",
+      "heavy-cleave": "重型劈砍",
+      "scythe-reap": "镰刀收割",
+      "spear-sweep": "长枪横扫",
+      "spin-slash": "回旋斩",
+      "sword-slash": "剑刃斩击",
+      "thrust": "突刺",
+      "uppercut": "上勾拳",
+      "whip-crack": "长鞭抽击"
+    }
+  },
+  "impacts": {
+    "title": "命中",
+    "names": {
+      "blunt-hit": "钝击",
+      "bullet-impact": "弹着点",
+      "crit-hit": "暴击",
+      "ground-slam": "砸地",
+      "heavy-landing": "重落地",
+      "hit-flash": "受击闪白",
+      "hit-spark": "命中火花",
+      "impact-frame": "冲击帧",
+      "parry": "招架",
+      "ricochet": "弹射",
+      "shield-block": "护盾格挡"
+    }
+  },
+  "projectiles": {
+    "title": "投射物",
+    "names": {
+      "arrow": "箭矢",
+      "bullet-tracer": "曳光弹",
+      "cannonball": "炮弹",
+      "energy-disc": "能量飞盘",
+      "flare": "信号弹",
+      "homing-missile": "追踪导弹",
+      "laser-bolt": "激光束",
+      "magic-missile": "魔法飞弹",
+      "muzzle-pistol": "手枪火光",
+      "muzzle-shotgun": "霰弹枪火光",
+      "muzzle-smg": "冲锋枪火光",
+      "plasma-shot": "等离子弹",
+      "rocket": "火箭弹"
+    }
+  },
+  "spawn": {
+    "title": "生死",
+    "names": {
+      "coin-drop": "金币掉落",
+      "disintegrate": "像素解体",
+      "dissolve-burn": "燃烧消散",
+      "egg-hatch": "破壳孵化",
+      "poof": "烟团消失",
+      "respawn-beam": "复活光束",
+      "shatter-death": "碎裂死亡",
+      "soul-rise": "灵魂升起",
+      "spawn-portal": "召唤传送门",
+      "summon-rise": "破土召唤"
+    }
+  },
+  "arcane": {
+    "title": "奥术",
+    "names": {
+      "arcane-beam": "奥术光束",
+      "arcane-missiles": "奥术飞弹",
+      "arcane-orb": "奥术宝珠",
+      "blink-in": "闪现进入",
+      "blink-out": "闪现离开",
+      "magic-circle-cast": "法阵施法",
+      "mana-burst": "法力迸发",
+      "portal": "传送门",
+      "rune-circle": "符文法阵",
+      "spell-charge": "法术蓄力",
+      "star-fall": "星落",
+      "time-stop": "时间静止"
+    }
+  },
+  "holy": {
+    "title": "神圣",
+    "names": {
+      "blessing": "祝福",
+      "divine-shield": "神圣护盾",
+      "feather-burst": "羽毛迸发",
+      "halo": "光环",
+      "heal": "治疗",
+      "heal-aoe": "群体治疗",
+      "holy-pillar": "圣光柱",
+      "resurrection": "复活",
+      "smite": "圣击",
+      "sunburst": "日耀"
+    }
+  },
+  "shadow": {
+    "title": "暗影",
+    "names": {
+      "black-hole": "黑洞",
+      "curse": "诅咒",
+      "dark-explosion": "暗影爆炸",
+      "eclipse": "日蚀",
+      "grasping-hands": "幽影之手",
+      "hex-sigil": "咒印",
+      "life-steal": "生命窃取",
+      "necro-skulls": "死灵骷髅",
+      "shadow-flames": "暗影火焰",
+      "shadow-tendrils": "暗影触须",
+      "soul-drain": "灵魂汲取",
+      "void-orb": "虚空之球"
+    }
+  },
+  "status": {
+    "title": "状态",
+    "names": {
+      "bleeding": "流血",
+      "burning": "燃烧",
+      "charmed": "魅惑",
+      "confused": "混乱",
+      "cursed": "受诅咒",
+      "frozen": "冻结",
+      "haste": "加速",
+      "petrified": "石化",
+      "poisoned": "中毒",
+      "rage": "狂怒",
+      "sleep": "睡眠",
+      "slowed": "减速",
+      "stunned": "眩晕"
+    }
+  },
+  "nature": {
+    "title": "自然",
+    "names": {
+      "acid-splash": "酸液飞溅",
+      "boulder": "巨石",
+      "earth-spike": "地刺",
+      "healing-bloom": "治愈花开",
+      "leaf-storm": "树叶风暴",
+      "poison-cloud": "毒云",
+      "quake": "地震",
+      "root-snare": "树根缠绕",
+      "spore-burst": "孢子爆发",
+      "thorns": "荆棘",
+      "tornado": "龙卷风",
+      "toxic-puddle": "毒池",
+      "vine-whip": "藤鞭"
+    }
+  },
+  "weather": {
+    "title": "天气",
+    "names": {
+      "aurora": "极光",
+      "blizzard": "暴雪",
+      "cherry-blossoms": "樱花飘落",
+      "clouds": "云层",
+      "falling-leaves": "落叶",
+      "fireflies": "萤火虫",
+      "fog": "迷雾",
+      "god-rays": "天光",
+      "rain": "雨幕",
+      "shooting-stars": "流星",
+      "snow": "下雪",
+      "storm": "暴风雨"
+    }
+  },
+  "ui": {
+    "title": "界面",
+    "names": {
+      "achievement": "成就",
+      "coin-collect": "金币收集",
+      "combo-counter": "连击计数",
+      "confetti": "彩纸",
+      "countdown": "倒计时",
+      "crit-number": "暴击数字",
+      "damage-number": "伤害数字",
+      "exclamation": "惊叹号",
+      "health-bar-hit": "血条受击",
+      "heart-lost": "失去生命",
+      "level-up": "升级",
+      "quest-complete": "任务完成"
+    }
+  },
+  "pickups": {
+    "title": "拾取",
+    "names": {
+      "chest-open": "宝箱开启",
+      "coin-spin": "金币旋转",
+      "collect-burst": "拾取闪光",
+      "crystal-shard": "水晶碎片",
+      "gem-spin": "宝石旋转",
+      "heart-pickup": "爱心拾取",
+      "key-glint": "钥匙闪烁",
+      "loot-beam": "战利品光柱",
+      "potion": "药水",
+      "power-star": "力量之星",
+      "xp-orb": "经验球"
+    }
+  },
+  "transitions": {
+    "title": "转场",
+    "names": {
+      "blinds": "百叶窗",
+      "burn-away": "焚尽",
+      "crt-off": "显像管关机",
+      "diamond-wipe": "菱形擦除",
+      "glitch-wipe": "故障转场",
+      "iris": "光圈收缩",
+      "pixel-dissolve": "像素溶解",
+      "shatter-wipe": "碎裂转场",
+      "slash-wipe": "斩切转场",
+      "star-iris": "星形光圈"
+    }
+  },
+  "critters": {
+    "title": "生物",
+    "names": {
+      "bat": "蝙蝠",
+      "bird": "飞鸟",
+      "butterfly": "蝴蝶",
+      "eyeball": "眼球",
+      "fish-school": "鱼群",
+      "flying-skull": "飞行骷髅",
+      "frog": "青蛙",
+      "ghost": "幽灵",
+      "jellyfish": "水母",
+      "slime": "史莱姆",
+      "snake": "蛇",
+      "wisp": "鬼火"
+    }
+  }
+}

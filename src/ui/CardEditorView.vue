@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import VisualEditor from './vfx/VisualEditor.vue'
 import Emoji from '@/ui/Emoji.vue'
 import { useDevHotState } from '@/composables/useDevHotState'
 import { computed, ref } from 'vue'
@@ -387,6 +388,7 @@ function revert(e: Entry) {
 
       <!-- 中：表单 -->
       <main v-if="current" class="ed-form">
+        <VisualEditor :id="current.spec.id" :key="current.spec.id" group="card" />
         <section class="ed-card">
           <h3>基础信息</h3>
           <div class="ed-grid">

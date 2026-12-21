@@ -387,6 +387,10 @@ export interface BattleState {
   pendingOneShotCards?: string[]
   /** 重放保存首次出牌的 X 值，跨选牌暂停时不重新读取能量。 */
   pendingReplays?: { card: CardDef; cardId: string; x: number; enemyIndex: number; statusPicked?: boolean }[]
+  /** 自损 / 自减益效果：等这张牌的重放链全部结算完再结算，免得重放被自己的代价削掉伤害 */
+  deferredSelfHarm?: { card: CardDef; cardId: string; effect: Effect; x: number; enemyIndex: number }[]
+  /** 透支记账：每笔记录打出的回合与扣掉的力量 / 敏捷，到「下一回合结束」各自恢复，互不影响 */
+  overdraftDue?: { turn: number; strength: number; dexterity: number }[]
   /** 俱焚：等待选择结束后才消耗并抽牌的牌；exhaust 为 false 表示该牌已不在任何牌堆（一次性等），只抽牌 */
   pendingBlazeCards?: { cardId: string; exhaust: boolean }[]
   /** 永久最大生命变更（精神过载）：run.ts 在 battleAction 里即时同步到整局后清除，只记录一次变更不锁死之后的上限增长 */

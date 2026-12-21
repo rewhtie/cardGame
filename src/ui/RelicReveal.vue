@@ -4,6 +4,7 @@ let seenSeq = 0
 </script>
 
 <script setup lang="ts">
+import PixelFx from './vfx/PixelFx.vue'
 import Emoji from '@/ui/Emoji.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { fxBatch } from '@/composables/useFx'
@@ -186,7 +187,10 @@ onBeforeUnmount(clearTimers)
     @wheel.stop
   >
     <div v-if="def" :key="current.key" class="reveal-pop flex flex-col items-center gap-2">
-      <div class="text-6xl"><Emoji :e="def.icon" /></div>
+      <div class="text-6xl relative">
+        <PixelFx fx="holy/sunburst" :duration="840" />
+        <Emoji :e="def.icon" />
+      </div>
       <div class="text-2xl font-bold text-amber-300">{{ def.name }}</div>
       <div class="text-slate-300">{{ def.text }}</div>
       <div v-if="def.lore" class="text-sm italic text-slate-400">{{ def.lore }}</div>
@@ -207,6 +211,12 @@ onBeforeUnmount(clearTimers)
           zIndex: i,
         }"
       >
+        <PixelFx
+          v-if="i < 5 && (phase === 1 || current.enchant || current.train)"
+          :fx="current.enchant ? 'arcane/rune-circle' : current.train ? 'lightning/spark-arc' : current.evolve ? 'holy/feather-burst' : 'impacts/parry'"
+          :duration="750"
+          :delay="current.enchant || current.train ? 460 : 0"
+        />
         <CardView
           v-if="current.enchant"
           :card="p.to"

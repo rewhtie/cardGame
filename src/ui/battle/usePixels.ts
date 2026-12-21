@@ -1,0 +1,194 @@
+import type { Beat } from '@/vfx/beats'
+import { nextTick, onMounted, ref, watch } from 'vue'
+import { enemyCatalog } from '@/data/enemies'
+import { rawId } from '@/engine/enchant'
+import { statusById } from '@/engine/statuses'
+import type { BattleState, EnemyState, GameEvent } from '@/engine/types'
+import { attacks, auras, monsterAttacks, options, quality, ruleFor, styles } from '@/vfx/game'
+import type { Visual, Motion } from '@/vfx/rules'
+import type { useBattleFx } from './useBattleFx'
+const bosses = new Set(enemyCatalog.filter((x) => x.role === 'boss').map((x) => x.def.id))
+interface Burst {
+  key: number
+  fx: Visual
+  x: number
+  y: number
+  size: number
+  duration: number
+  flip: boolean
+  actor?: string
+  dx: number
+  dy: number
+}
+type Target = HTMLElement | null | undefined
+export function usePixels(
+  fx: ReturnType<typeof useBattleFx>,
+  state: () => BattleState,
+  hero: () => string,
+  enemies: () => EnemyState[],
+) {
+  const { spriteOf, toStage, lunge } = fx
+  const bursts = ref<Burst[]>([])
+  let seq = 0
+  function point(el: HTMLElement) {
+    const r = el.getBoundingClientRect()
+    return toStage(r.left + r.width / 2, r.top + r.height / 2)
+  }
+  function burst(
+    el: Target,
+    visual: Visual,
+    size = 2,
+    duration = 530,
+    flip = false,
+    from?: Target,
+  ) {
+    if (!el || !quality.value || !el.offsetWidth) return
+    const p = point(el),
+      a = from ? point(from) : p
+    const limit = quality.value === 1 ? 4 : 12
+    bursts.value = bursts.value.slice(1 - limit)
+    bursts.value.push({
+      ...p,
+      fx: visual,
+      size,
+      duration: duration / options.speed,
+      flip,
+      key: ++seq,
+      actor: el.querySelector('img')?.src,
+      dx: a.x - p.x,
+      dy: a.y - p.y,
+    })
+  }
+  const remove = (key: number) => {
+    bursts.value = bursts.value.filter((x) => x.key !== key)
+  }
+  const reset = () => {
+    bursts.value = []
+  }
+  function arrival(i: number) {
+    const id = enemies()[i]?.def.id
+    if (!id || enemies()[i]!.hp <= 0) return
+    const boss = bosses.has(id)
+    burst(
+      spriteOf('enemy', i),
+      ruleFor('enemy', id).spawn ?? (boss ? 'spawn/spawn-portal' : 'spawn/poof'),
+      boss ? 3 : 1.9,
+      boss ? 1200 : 580,
+    )
+  }
+  onMounted(() => enemies().forEach((_, i) => arrival(i)))
+  // 消亡在 DOM 隐藏前取坐标，登场在新增立绘挂载之后。仅看已兑现血量。
+  watch(enemies, (now, old) =>
+    now.forEach((e, i) => {
+      const before = old[i],
+        id = e.def.id
+      if (!before || before.def.id !== id) {
+        void nextTick(() => arrival(i))
+        return
+      }
+      const el = spriteOf('enemy', i)
+      if (before.hp > 0 && e.hp <= 0) {
+        const boss = bosses.has(id)
+        burst(
+          el,
+          ruleFor('enemy', id).death ?? (boss ? 'spawn/shatter-death' : 'spawn/disintegrate'),
+          boss ? 3.6 : 2.9,
+          boss ? 1050 : 670,
+        )
+      } else if (!before.phaseChanged && e.phaseChanged)
+        burst(el, id === 'eggshell' ? 'spawn/egg-hatch' : 'shadow/dark-explosion', 3, 880)
+    }),
+  )
+  function cardProfile(cardId: string) {
+    const id = rawId(cardId),
+      card = state().cards[cardId] ?? state().cards[id],
+      rule = ruleFor('card', id)
+    const rare = card?.rarity === 'gold'
+    const motion: Motion =
+      rule.motion ??
+      (card?.kind !== 'attack'
+        ? 'cast'
+        : ['throwSpear', 'swordQi'].includes(id)
+          ? 'shot'
+          : rare || ['heavyBlow', 'hammerBlow'].includes(id)
+            ? 'heavy'
+            : 'dash')
+    const visual =
+      rule.attack ??
+      attacks[id] ??
+      (card?.kind === 'power'
+        ? 'arcane/spell-charge'
+        : card?.kind === 'skill'
+          ? 'holy/blessing'
+          : (styles[hero()] ?? 'melee/sword-slash'))
+    return { motion, visual, rare, hit: rule.hit }
+  }
+  function playCard(id: string, b: Beat) {
+    const el = spriteOf('player'),
+      { motion, visual, rare } = cardProfile(id)
+    if (!b.total) burst(el, visual, rare ? 2.8 : 1.9, rare ? 850 : 480)
+    else if (motion === 'shot') burst(spriteOf('enemy', b.firstTarget), visual, 1.6, 192, false, el)
+    else if (rare || motion === 'cast') burst(el, 'arcane/spell-charge', 2, 400)
+    return lunge(el, 1, motion, b.total > 0)
+  }
+  function enemyAction(e: Extract<GameEvent, { type: 'enemyActed' }>, b: Beat) {
+    const el = spriteOf('enemy', e.enemyIndex),
+      id = enemies()[e.enemyIndex]?.def.id ?? '',
+      boss = bosses.has(id)
+    if (e.intent.type === 'attack') {
+      if (boss) burst(el, 'lightning/charge-up', 2.4, 370)
+      return lunge(el, -1, boss ? 'heavy' : 'dash', b.total > 0)
+    }
+    burst(
+      el,
+      ruleFor('enemy', id).boost ??
+        (e.intent.type === 'idle' ? 'fire/spirit-flame' : 'arcane/rune-circle'),
+      boss ? 2.8 : 2,
+    )
+    return e.intent.type === 'idle' ? fx.roar(el) : fx.glow(el, fx.GLOW.enemyAct)
+  }
+  function damage(e: Extract<GameEvent, { type: 'damageDealt' }>, beat: Beat) {
+    const { index, total, source } = beat,
+      el = spriteOf(e.target, e.enemyIndex)
+    const last = index === total,
+      final = last && index > 1
+    if (index && last) fx.recover()
+    let hit: Visual = final || e.amount >= 15 ? 'impacts/crit-hit' : 'impacts/hit-spark'
+    if (source?.type === 'cardPlayed') {
+      const profile = cardProfile(source.cardId)
+      if (profile.motion !== 'shot' || index > 1)
+        burst(el, profile.visual, profile.rare ? 2.65 : 2.05, last ? 425 : 200)
+      hit = profile.hit ?? hit
+    } else if (source?.type === 'enemyActed') {
+      const id = enemies()[source.enemyIndex]?.def.id ?? ''
+      burst(
+        el,
+        ruleFor('enemy', id).attack ??
+          monsterAttacks[id] ??
+          (id.includes('slime') ? 'nature/acid-splash' : 'melee/claw-swipe'),
+        bosses.has(id) ? 2.75 : 2.1,
+        last ? 465 : 220,
+        true,
+      )
+    } else if (!source) hit = 'impacts/blunt-hit'
+    if (e.blocked > 0) hit = e.amount > 0 ? 'ice/ice-shatter' : 'impacts/shield-block'
+    burst(el, hit, final ? 3 : 2.3, last ? 380 : 175, e.target === 'player')
+    return index && !last ? 100 : final ? 208 : 175
+  }
+  function status(
+    e: Extract<GameEvent, { type: 'statusApplied' | 'statusRemoved' | 'statusTriggered' }>,
+  ) {
+    const rule = ruleFor('status', e.status),
+      good = statusById[e.status]?.kind === 'buff'
+    const trigger = e.type === 'statusTriggered'
+    const fallback = auras[e.status] ?? (good ? 'holy/blessing' : 'shadow/curse')
+    const visual =
+      e.type === 'statusRemoved'
+        ? (rule.remove ?? 'spawn/poof')
+        : trigger
+          ? (rule.trigger ?? fallback)
+          : (rule.gain ?? fallback)
+    burst(spriteOf(e.target, e.enemyIndex), visual, trigger ? 2.7 : 2.1, trigger ? 520 : 390)
+  }
+  return { burst, bursts, remove, reset, playCard, enemyAction, damage, status }
+}

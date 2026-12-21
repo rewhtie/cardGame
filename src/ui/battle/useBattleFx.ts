@@ -1,3 +1,5 @@
+import { options, reduced } from '@/vfx/game'
+import type { Motion } from '@/vfx/rules'
 import { ref } from 'vue'
 import type { Ref } from 'vue'
 import { playSwordArraySfx } from '@/composables/useSfx'
@@ -188,7 +190,6 @@ export function useBattleFx(opts: {
 
   const SWORD_SHOW_MS = 1400
 
-  const FLASK_FLIGHT_MS = 560
   const SPLASH_COLOR: Record<string, string> = {
     firePotion: '#fb923c',
     poisonPotion: '#4ade80',
@@ -204,6 +205,7 @@ export function useBattleFx(opts: {
 
   /** 投掷药水：药瓶从玩家身上划弧飞向目标（敌人；对自己用则落进费用区域），命中处炸开一团药液；飞行演完才兑现，随后的伤害 / 状态才落地 */
   function throwPotion(potionId: string, enemyIndex?: number) {
+    const FLASK_FLIGHT_MS = 560 / options.speed
     const from = spriteOf('player')
     const to = enemyIndex === undefined ? energyEl.value : spriteOf('enemy', enemyIndex)
     if (!from || !to) return
@@ -253,7 +255,7 @@ export function useBattleFx(opts: {
         { transform: 'scale(1.1)', filter: 'brightness(1.3)', offset: 0.6 },
         { transform: 'scale(1)', filter: 'brightness(1)' },
       ],
-      { duration: 700, easing: 'ease-in-out' },
+      { duration: 440, easing: 'ease-in-out' },
     )
   }
 
@@ -280,12 +282,21 @@ export function useBattleFx(opts: {
   } as const
 
   /** 播放动画并在演完时兑现；被取消 / 元素已移除也算演完，不能卡住演出队列 */
+  const running = new Set<Animation>()
   function animate(
     el: HTMLElement | null,
     keyframes: Keyframe[],
-    options: KeyframeAnimationOptions,
+    timing: KeyframeAnimationOptions,
   ) {
-    const a = el?.animate(keyframes, options)
+    const a = el?.animate(keyframes, timing)
+    if (a) {
+      a.playbackRate = reduced.value ? 8 : options.speed
+      running.add(a)
+      void a.finished.then(
+        () => running.delete(a),
+        () => running.delete(a),
+      )
+    }
     return a
       ? a.finished.then(
           () => a,
@@ -294,17 +305,17 @@ export function useBattleFx(opts: {
       : Promise.resolve(undefined)
   }
 
-  const hitReact = (el: HTMLElement | null) =>
+  const hitReact = (el: HTMLElement | null, duration = 180) =>
     animate(
       el,
       SHAKE.map((x, i) => ({
         transform: `translateX(${x}px)`,
         filter: i === 1 || i === 2 ? HIT_FLASH : 'none',
       })),
-      { duration: 340, easing: 'ease-out' },
+      { duration, easing: 'ease-out' },
     )
 
-  const glow = (el: HTMLElement | null, color: string) =>
+  const glow = (el: HTMLElement | null, color: string, duration = 210) =>
     animate(
       el,
       [
@@ -312,31 +323,56 @@ export function useBattleFx(opts: {
         { transform: 'scale(1.12)', boxShadow: `0 0 36px 10px ${color}`, offset: 0.4 },
         { transform: 'scale(1)', boxShadow: `0 0 0 0 ${color}` },
       ],
-      { duration: 420, easing: 'ease-out' },
+      { duration, easing: 'ease-out' },
     )
 
-  /** 冲撞分两段：下压段演完才算"打到了"（队列在此处放行受击），回弹段不阻塞队列 */
-  async function lunge(el: HTMLElement | null) {
-    const pressed = 'translateY(70px) scale(1.22)'
-    const down = await animate(
-      el,
+  // 蓄力只等到触点；连击期间保持前倾，末段统一回位。
+  let pose: Animation | undefined
+  function recover() {
+    const current = pose
+    if (!current) return
+    pose = undefined
+    current.reverse()
+    current.playbackRate = -2 * options.speed
+    running.add(current)
+    const clear = () => {
+      running.delete(current)
+      current.cancel()
+    }
+    void current.finished.then(clear, clear)
+  }
+  async function lunge(el: HTMLElement | null, direction: number, motion: Motion, hold: boolean) {
+    if (!el || motion === 'still' || reduced.value) return
+    pose?.cancel()
+    const dx = direction * { dash: 94, heavy: 68, shot: 18, cast: 0 }[motion]
+    const action = el.animate(
       [
-        { transform: 'translateY(0) scale(1)' },
-        { transform: 'translateY(-14px) scale(0.94)', offset: 0.35 },
-        { transform: pressed },
+        { transform: 'none' },
+        { transform: `translateX(${-direction * 12}px) scale(.94)`, offset: 0.42 },
+        { transform: `translate(${dx}px,-6px) scale(1.09)`, offset: 0.86 },
+        { transform: `translate(${dx}px,-6px) scale(1.09)` },
       ],
-      { duration: 230, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'forwards' },
+      {
+        duration: motion === 'heavy' ? 204 : motion === 'shot' ? 192 : 134,
+        easing: 'ease-in-out',
+        fill: 'forwards',
+      },
     )
-    // 回弹结束后撤掉下压段的 forwards，否则敌人会一直停在压下去的位置
-    void animate(el, [{ transform: pressed }, { transform: 'translateY(0) scale(1)' }], {
-      duration: 190,
-      easing: 'ease-out',
-    }).then(() => down?.cancel())
+    pose = action
+    action.playbackRate = options.speed
+    try {
+      await action.finished
+    } catch {
+      return
+    }
+    if (!hold && pose === action) recover()
   }
 
   function screenHit(big: boolean) {
+    if (reduced.value) return
     const amp = big ? 12 : 6
-    root.value?.animate(
+    void animate(
+      root.value,
       [
         { transform: 'translate(0,0)' },
         { transform: `translate(${-amp}px,${amp / 2}px)` },
@@ -346,13 +382,17 @@ export function useBattleFx(opts: {
       ],
       { duration: 300 },
     )
-    vignette.value?.animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 0 }], {
+    void animate(vignette.value, [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 0 }], {
       duration: 520,
     })
   }
 
   /** 读档 / 重开 / 卸载：未播完的飘字和定时器全部作废 */
   function resetVisuals() {
+    pose?.cancel()
+    pose = undefined
+    running.forEach((a) => a.cancel())
+    running.clear()
     timers.forEach((id) => clearTimeout(id))
     timers.clear()
     floaters.value = []
@@ -380,6 +420,7 @@ export function useBattleFx(opts: {
     hitReact,
     glow,
     lunge,
+    recover,
     screenHit,
     later,
     GLOW,

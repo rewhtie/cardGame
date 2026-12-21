@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PixelFx from './vfx/PixelFx.vue'
 import Emoji from '@/ui/Emoji.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useGodMode } from '@/composables/useGodMode'
@@ -295,9 +296,10 @@ function onClick(id: string, canChoose: boolean) {
           pointer-events="none"
         >
           <div
-            class="w-full h-full flex items-center justify-center leading-none"
+            class="relative w-full h-full flex items-center justify-center leading-none"
             :style="{ fontSize: `${n.node.type === 'boss' ? 28 : 18}px` }"
           >
+            <PixelFx v-if="n.current" fx="arcane/rune-circle" :size="0.54" loop ambient />
             <Emoji :e="ICONS[n.node.type]" />
           </div>
         </foreignObject>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Emoji from '@/ui/Emoji.vue'
-import { nextTick, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { cards } from '@/data/cards'
 import { playSfx } from '@/composables/useSfx'
 import { potions, relics } from '@/data/items'
@@ -20,6 +20,12 @@ const emit = defineEmits<{
 }>()
 
 const removing = ref(false)
+
+/**
+ * 顶部让位：状态栏有无遗物行高度不同（约 100 / 53px），商店内容整块排在它下面，
+ * 不能像以前那样从 3rem 处开始——矮画布上整块内容被垂直居中，标题会顶进状态栏。
+ */
+const shopTop = computed(() => (props.run.relics.length ? '7rem' : '4.75rem'))
 
 const shop = () => props.run.shop!
 const canAfford = (item: ShopItem) => !item.sold && props.run.gold >= item.price
@@ -67,7 +73,7 @@ function startRemove() {
 </script>
 
 <template>
-  <div class="shop theme-bg text-slate-100">
+  <div class="shop theme-bg text-slate-100" :style="{ '--shop-top': shopTop }">
     <CardPickView
       v-if="removing"
       title="删除一张牌"
@@ -86,116 +92,124 @@ function startRemove() {
       "
     />
 
-    <header class="title"><Emoji e="🛒" /> 商店</header>
+    <!-- .body 放得下时靠 auto 外边距垂直居中，放不下时自动落到顶部（外边距归零），由外层滚动看全 -->
+    <div class="body">
+      <header class="title"><Emoji e="🛒" /> 商店</header>
 
-    <div class="rows">
-      <!-- 第一行：5 张角色卡 -->
-      <div class="row">
-        <div class="group">
-          <div v-for="(item, i) in shop().cards.slice(0, 5)" :key="i" class="slot">
-            <template v-if="item">
-              <div :class="{ sold: item.sold, shake: shaking === `card${i}` }">
-                <UpgradableCard
-                  :card="cards[item.id]!"
-                  :upgraded="upgradedOf(item.id)"
-                  @click="buy(item, 'card', i)"
-                />
+      <div class="rows">
+        <!-- 第一行：5 张角色卡 -->
+        <div class="row">
+          <div class="group">
+            <div v-for="(item, i) in shop().cards.slice(0, 5)" :key="i" class="slot">
+              <template v-if="item">
+                <div :class="{ sold: item.sold, shake: shaking === `card${i}` }">
+                  <UpgradableCard
+                    :card="cards[item.id]!"
+                    :upgraded="upgradedOf(item.id)"
+                    @click="buy(item, 'card', i)"
+                  />
+                </div>
+                <ShopPrice :item="item" :gold="run.gold" :class="{ shake: shaking === `card${i}` }" />
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <!-- 第二行：2 张无色卡；右侧上排遗物、下排药水，再右为删牌 -->
+        <div class="row">
+          <div class="group">
+            <div v-for="(item, i) in shop().cards.slice(5)" :key="i" class="slot">
+              <template v-if="item">
+                <div :class="{ sold: item.sold, shake: shaking === `card${i + 5}` }">
+                  <UpgradableCard
+                    :card="cards[item.id]!"
+                    :upgraded="upgradedOf(item.id)"
+                    @click="buy(item, 'card', i + 5)"
+                  />
+                </div>
+                <ShopPrice :item="item" :gold="run.gold" :class="{ shake: shaking === `card${i + 5}` }" />
+              </template>
+              <div v-else class="empty-card">无色卡</div>
+            </div>
+          </div>
+          <div class="shelf">
+            <div class="aisle">
+              <div v-for="(item, i) in shop().relics" :key="item.id" class="slot">
+                <HoverTip
+                  :icon="relics[item.id]?.icon ?? ''"
+                  :name="relics[item.id]?.name ?? item.id"
+                  :text="relics[item.id]?.text ?? ''"
+                  :lore="relics[item.id]?.lore"
+                  tag="遗物"
+                >
+                  <button
+                    class="item"
+                    :class="{ sold: item.sold, shake: shaking === `relic${i}` }"
+                    :disabled="item.sold"
+                    @click="buy(item, 'relic', i)"
+                  >
+                    <Emoji :e="relics[item.id]?.icon" />
+                  </button>
+                </HoverTip>
+                <ShopPrice :item="item" :gold="run.gold" :class="{ shake: shaking === `relic${i}` }" />
               </div>
-              <ShopPrice :item="item" :gold="run.gold" :class="{ shake: shaking === `card${i}` }" />
-            </template>
+            </div>
+            <div class="aisle">
+              <div v-for="(item, i) in shop().potions" :key="i" class="slot">
+                <HoverTip
+                  :icon="potions[item.id]?.icon ?? ''"
+                  :name="potions[item.id]?.name ?? item.id"
+                  :text="potions[item.id]?.text ?? ''"
+                  tag="药水"
+                >
+                  <button
+                    class="item"
+                    :class="{ sold: item.sold, shake: shaking === `potion${i}` }"
+                    :disabled="item.sold || potionFull()"
+                    @click="buy(item, 'potion', i)"
+                  >
+                    <Emoji :e="potions[item.id]?.icon" />
+                  </button>
+                </HoverTip>
+                <ShopPrice :item="item" :gold="run.gold" :class="{ shake: shaking === `potion${i}` }" />
+              </div>
+            </div>
+            <div class="slot remove-slot">
+              <button
+                class="item remove"
+                :class="{ sold: shop().removed, shake: shaking === 'remove' }"
+                :disabled="shop().removed"
+                title="删除一张牌"
+                @click="startRemove"
+              >
+                <Emoji e="🗑️" />
+              </button>
+              <span
+                class="price"
+                :class="{ poor: !shop().removed && run.gold < shop().removeCost, shake: shaking === 'remove' }"
+              >
+                <template v-if="shop().removed">已使用</template><template v-else>删牌 <Emoji e="💰" /> {{ shop().removeCost }}</template>
+              </span>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- 第二行：2 张无色卡；右侧上排遗物、下排药水，再右为删牌 -->
-      <div class="row">
-        <div class="group">
-          <div v-for="(item, i) in shop().cards.slice(5)" :key="i" class="slot">
-            <template v-if="item">
-              <div :class="{ sold: item.sold, shake: shaking === `card${i + 5}` }">
-                <UpgradableCard
-                  :card="cards[item.id]!"
-                  :upgraded="upgradedOf(item.id)"
-                  @click="buy(item, 'card', i + 5)"
-                />
-              </div>
-              <ShopPrice :item="item" :gold="run.gold" :class="{ shake: shaking === `card${i + 5}` }" />
-            </template>
-            <div v-else class="empty-card">无色卡</div>
-          </div>
-        </div>
-        <div class="shelf">
-          <div class="aisle">
-            <div v-for="(item, i) in shop().relics" :key="item.id" class="slot">
-              <HoverTip
-                :icon="relics[item.id]?.icon ?? ''"
-                :name="relics[item.id]?.name ?? item.id"
-                :text="relics[item.id]?.text ?? ''"
-                :lore="relics[item.id]?.lore"
-                tag="遗物"
-              >
-                <button
-                  class="item"
-                  :class="{ sold: item.sold, shake: shaking === `relic${i}` }"
-                  :disabled="item.sold"
-                  @click="buy(item, 'relic', i)"
-                >
-                  <Emoji :e="relics[item.id]?.icon" />
-                </button>
-              </HoverTip>
-              <ShopPrice :item="item" :gold="run.gold" :class="{ shake: shaking === `relic${i}` }" />
-            </div>
-          </div>
-          <div class="aisle">
-            <div v-for="(item, i) in shop().potions" :key="i" class="slot">
-              <HoverTip
-                :icon="potions[item.id]?.icon ?? ''"
-                :name="potions[item.id]?.name ?? item.id"
-                :text="potions[item.id]?.text ?? ''"
-                tag="药水"
-              >
-                <button
-                  class="item"
-                  :class="{ sold: item.sold, shake: shaking === `potion${i}` }"
-                  :disabled="item.sold || potionFull()"
-                  @click="buy(item, 'potion', i)"
-                >
-                  <Emoji :e="potions[item.id]?.icon" />
-                </button>
-              </HoverTip>
-              <ShopPrice :item="item" :gold="run.gold" :class="{ shake: shaking === `potion${i}` }" />
-            </div>
-          </div>
-          <div class="slot remove-slot">
-            <button
-              class="item remove"
-              :class="{ sold: shop().removed, shake: shaking === 'remove' }"
-              :disabled="shop().removed"
-              title="删除一张牌"
-              @click="startRemove"
-            >
-              <Emoji e="🗑️" />
-            </button>
-            <span
-              class="price"
-              :class="{ poor: !shop().removed && run.gold < shop().removeCost, shake: shaking === 'remove' }"
-            >
-              <template v-if="shop().removed">已使用</template><template v-else>删牌 <Emoji e="💰" /> {{ shop().removeCost }}</template>
-            </span>
-          </div>
-        </div>
+      <!-- 离开按钮钉在滚动区底部：手机上内容一长，按钮也不能被挤出屏幕 -->
+      <div class="leave-dock">
+        <button class="btn-primary" @click="emit('leave')">离开商店</button>
       </div>
     </div>
 
     <Transition name="notice">
       <div v-if="notice" class="notice">{{ notice }}</div>
     </Transition>
-
-    <button class="btn-primary leave" @click="emit('leave')">离开商店</button>
   </div>
 </template>
 
 <style scoped>
+/* 滚动容器：矮画布（手机横屏紧凑模式约 600–624px）上内容装不下，
+   以前靠垂直居中会把标题顶进状态栏。现在从状态栏下方排起，装不下就滚动 */
 .shop {
   position: relative;
   width: 100%;
@@ -203,9 +217,33 @@ function startRemove() {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  gap: 0;
+  padding: var(--shop-top, 4.75rem) 1.5rem 1.25rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* 内容块：放得下时 auto 外边距把它垂直居中，放不下时外边距归零、从顶部排起 */
+.body {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
   gap: 1rem;
-  padding-top: 3rem;
+  width: 100%;
+  margin-block: auto;
+}
+/* 离开按钮钉在滚动区底部：滚动看牌时按钮始终在，不会被人挤到屏幕外 */
+.leave-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding: 0.5rem 0 0.25rem;
+  background: linear-gradient(180deg, transparent, rgba(18, 14, 11, 0.92) 45%);
 }
 .title {
   font-size: 1.8rem;
@@ -311,9 +349,6 @@ function startRemove() {
   cursor: not-allowed;
   filter: grayscale(0.6) brightness(0.7);
 }
-.leave {
-  margin-top: 0.5rem;
-}
 .shake {
   animation: shake 0.45s;
 }
@@ -344,9 +379,11 @@ span.shake {
     transform: translateX(6px);
   }
 }
+/* 提示钉在状态栏下方：商店现在能滚动，用 fixed 才不会被滚走
+   （舞台有 transform，fixed 是相对舞台定位的） */
 .notice {
-  position: absolute;
-  top: 5.5rem;
+  position: fixed;
+  top: calc(var(--shop-top, 4.75rem) + 0.25rem);
   left: 50%;
   z-index: 50;
   transform: translateX(-50%);

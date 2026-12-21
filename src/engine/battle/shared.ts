@@ -121,22 +121,32 @@ export function crackEnemies(s: BattleState, events: GameEvent[], onlyUnlessHit 
   })
 }
 
-/** 透支：打出的当回合结束先记下「已过一回合」，下个回合结束时把透支的力量还回去 */
+/** 透支：每笔透支在打出的那一回合结束时还不动，等到下个回合结束时才把这一笔还回去 */
 export function restoreOverdraft(s: BattleState, events: GameEvent[]) {
-  for (const [status, stat] of [
-    ['overdraft', 'strength'],
-    ['overdraftDex', 'dexterity'],
-  ] as const) {
-    const n = s.player.statuses[status] ?? 0
-    if (n <= 0) continue
-    const wait = `wait:${status}`
-    if (!s.player.statuses[wait]) {
-      s.player.statuses[wait] = 1
+  const due = s.overdraftDue
+  if (!due?.length) return
+  const keep: typeof due = []
+  let strength = 0
+  let dexterity = 0
+  for (const entry of due) {
+    // 打出的当回合还不还：要跨到下一回合结束
+    if (s.turn - entry.turn < 1) {
+      keep.push(entry)
       continue
     }
-    delete s.player.statuses[wait]
+    strength += entry.strength
+    dexterity += entry.dexterity
+  }
+  if (keep.length) s.overdraftDue = keep
+  else delete s.overdraftDue
+  for (const [record, stat, n] of [
+    ['overdraft', 'strength', strength],
+    ['overdraftDex', 'dexterity', dexterity],
+  ] as const) {
+    if (n <= 0) continue
     shiftStatus(s, 'player', 0, stat, n, events)
-    shiftStatus(s, 'player', 0, status, -n, events)
+    const have = s.player.statuses[record] ?? 0
+    if (have > 0) shiftStatus(s, 'player', 0, record, -Math.min(have, n), events)
   }
 }
 

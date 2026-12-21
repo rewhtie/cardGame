@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatusAura from './vfx/StatusAura.vue'
 import Emoji from '@/ui/Emoji.vue'
 import { attackBonusAt } from '@/engine/intents'
 import { enemyAttack } from '@/engine/blades'
@@ -7,7 +8,7 @@ import type { CardDef, EnemyState, Intent } from '@/engine/types'
 import { computed, ref, watch } from 'vue'
 import HoverTip from './HoverTip.vue'
 import StatusIcons from './StatusIcons.vue'
-import { enemySprite, enemySpriteScale } from './enemySprites'
+import { enemySprite, enemySpriteFlipped, enemySpriteScale } from './enemySprites'
 
 const props = defineProps<{
   enemy: EnemyState
@@ -52,6 +53,8 @@ const dying = ref(false)
 /** 手绘立绘；没有的敌人回退到表情图标 */
 const sprite = computed(() => enemySprite(props.enemy.def.id, props.enemy.phaseChanged))
 const spriteScale = computed(() => enemySpriteScale(props.enemy.def.id))
+/** 原画朝右的立绘镜像过来，统一面向左侧的玩家 */
+const spriteFlipped = computed(() => enemySpriteFlipped(props.enemy.def.id, props.enemy.phaseChanged))
 watch(
   () => props.enemy.hp > 0,
   (alive, wasAlive) => {
@@ -280,13 +283,14 @@ const intentTip = computed(() => {
               : '',
       ]"
     >
+      <StatusAura v-if="enemy.hp > 0 && cards" :statuses="enemy.statuses" :actor="sprite" />
       <img
         v-if="sprite"
         :src="sprite"
         :alt="enemy.def.name"
         draggable="false"
         class="sprite-img"
-        :style="{ transform: `scale(${spriteScale})` }"
+        :style="{ transform: `scale(${spriteFlipped ? -spriteScale : spriteScale}, ${spriteScale})` }"
       />
       <span v-else :style="enemy.def.iconColor ? { color: enemy.def.iconColor, textShadow: '0 0 2px #e2e8f0, 0 0 16px currentColor', fontFamily: 'serif', fontWeight: '900', fontSize: '1.6em' } : undefined"><Emoji :e="enemy.def.icon ?? '🟢'" /></span>
     </div>

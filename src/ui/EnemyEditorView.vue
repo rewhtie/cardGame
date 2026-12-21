@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import VisualEditor from './vfx/VisualEditor.vue'
 import Emoji from '@/ui/Emoji.vue'
 import { enemySprite } from '@/ui/enemySprites'
 import { useDevHotState } from '@/composables/useDevHotState'
@@ -451,6 +452,7 @@ function revert() {
       </aside>
 
       <main v-if="current" class="ed-form">
+        <VisualEditor :id="current.id" :key="current.id" group="enemy" />
         <section class="ed-card">
           <h3>基础信息</h3>
           <div class="ed-grid">

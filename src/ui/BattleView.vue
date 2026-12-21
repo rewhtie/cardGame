@@ -1,4 +1,9 @@
 <script setup lang="ts">
+
+import PixelFx from './vfx/PixelFx.vue'
+import StatusAura from './vfx/StatusAura.vue'
+import { characterSprite } from './characterSprites'
+import { usePixels } from './battle/usePixels'
 import Emoji from '@/ui/Emoji.vue'
 import { cheatsEnabled } from '@/composables/useGodMode'
 import { useStageLayout } from '@/composables/useStageLayout'
@@ -52,7 +57,7 @@ const vignette = ref<HTMLElement | null>(null)
 
 const fx = useBattleFx({ cards, root, playerEl, blockEl, energyEl, vignette })
 const { toStage, floaters, addedCards } = fx
-const { mentalFx, overloadFx, spearFx, resetCinema } = useBattleCinema({ cards, fx })
+
 const { HAND_TOP, drag, hoverEnemy, preview, closePreview, pickMode, pickable, dragAimsEnemy, onPress, livingCount } =
   useCardDrag({
     state: () => props.state,
@@ -171,6 +176,9 @@ const enemies = computed(() =>
     }
   }),
 )
+const pixels = usePixels(fx, () => props.state, () => character.value.id, () => enemies.value)
+const { bursts } = pixels
+const { mentalFx, overloadFx, spearFx, resetCinema } = useBattleCinema({ cards, fx, pixels })
 const shownBlock = computed(() => props.state.player.block + lag.playerBlock)
 const playerHp = computed(() => Math.max(0, props.state.player.hp + lag.playerHp))
 
@@ -275,6 +283,7 @@ onBeforeUnmount(() => {
 
       <div class="fighter shrink-0">
         <div ref="playerEl" class="relative">
+          <StatusAura v-if="playerHp>0" :statuses="state.player.statuses" :actor="characterSprite(character.id)" />
           <CharacterView :id="character.id" :name="character.name" :icon="character.icon" />
         </div>
         <div class="fighter-plate w-48">
@@ -492,6 +501,9 @@ onBeforeUnmount(() => {
     />
     <!-- 飘字与斩击特效 -->
 
+    <div v-for="b in bursts" :key="b.key" class="pixel-impact" :style="{left:b.x+'px',top:b.y+'px','--dx':b.dx+'px','--dy':b.dy+'px',animationDuration:b.duration+'ms'}">
+      <PixelFx impact :fx="b.fx" :actor="b.actor" :flip="b.flip" :size="b.size" :duration="b.duration" @done="pixels.remove(b.key)" />
+    </div>
     <BattleFloaters :floaters="floaters" :cards="state.cards" />
     <PendingPicker
       v-if="!readonly"
@@ -513,6 +525,7 @@ onBeforeUnmount(() => {
       v-if="lostShown && !readonly"
       class="absolute inset-0 bg-black/70 flex flex-col items-center justify-center gap-6"
     >
+      <PixelFx fx="spawn/soul-rise" :actor="characterSprite(character.id)" style="top: 30%" />
       <div class="text-5xl font-bold">战败…</div>
       <button class="btn-primary" @click="emit('continue')">继续</button>
     </div>
@@ -558,4 +571,8 @@ onBeforeUnmount(() => {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
 }
+</style>
+<style scoped>
+.pixel-impact{position:absolute;pointer-events:none;z-index:14;width:420px;height:156px;margin:-78px 0 0 -210px;overflow:hidden;mask-image:linear-gradient(transparent,#000 12%,#000 86%,transparent);animation:pixel-travel linear both}
+@keyframes pixel-travel{from{translate:var(--dx) var(--dy)}to{translate:0 0}}
 </style>

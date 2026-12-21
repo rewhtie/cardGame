@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PixelFx from './vfx/PixelFx.vue'
 import { computed } from 'vue'
 import CardView from './CardView.vue'
 import type { CardDef } from '@/engine/types'
@@ -34,6 +35,7 @@ const style = computed(() => ({
 
 <template>
   <div class="card-add" :class="to" :style="style">
+    <PixelFx v-if="index < 4" fx="pickups/collect-burst" :delay="delay+200" :duration="680" />
     <CardView :card="card" :playable="true" class="pointer-events-none" />
   </div>
 </template>

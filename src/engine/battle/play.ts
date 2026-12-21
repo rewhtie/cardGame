@@ -35,7 +35,45 @@ import {
   restoreId,
   triggerPossession,
 } from './shared'
-import type { BattleState, CardDef, DispatchResult, GameEvent } from '../types'
+import type { BattleState, CardDef, DispatchResult, Effect, GameEvent } from '../types'
+
+/**
+ * 自损 / 自减益：这类效果如果先结算，会把这张牌自己的重放（重放仍按当前力量算伤害）削成 0。
+ * 所以一律延后到重放链走完再补上——包括失血、最大生命压到 1 这类不给伤害用的代价。
+ * 注意不含 loseBlock（失去格挡）：它后面还有遗物给的格挡，延后会把那些格挡一起吞掉。
+ */
+const SELF_HARM: ReadonlySet<Effect['type']> = new Set<Effect['type']>([
+  'overdraft',
+  'penalty',
+  'loseHp',
+  'lifeOverload',
+  'mentalOverload',
+])
+
+const isSelfHarm = (e: Effect) => SELF_HARM.has(e.type)
+
+function deferSelfHarm(
+  s: BattleState,
+  card: CardDef,
+  cardId: string,
+  effect: Effect,
+  x: number,
+  enemyIndex: number,
+) {
+  s.deferredSelfHarm = [
+    ...(s.deferredSelfHarm ?? []),
+    { card, cardId, effect, x, enemyIndex },
+  ]
+}
+
+/** 重放链全部结束后补算延后的自损；一张牌打出的代价只付一次（重放里跳过） */
+export function flushSelfHarm(s: BattleState, events: GameEvent[]) {
+  const queued = s.deferredSelfHarm
+  if (!queued?.length) return
+  delete s.deferredSelfHarm
+  for (const { card, cardId, effect, x, enemyIndex } of queued)
+    resolveCardEffect(s, card, effect, events, x, enemyIndex, cardId)
+}
 /** 羽毛扫：X 牌的 X 额外 +FEATHER_X_BONUS */
 export const FEATHER_X_BONUS = 3
 const relicXBonus = (s: BattleState) => (s.relics.includes('featherDuster') ? FEATHER_X_BONUS : 0)
@@ -127,7 +165,10 @@ function drainReplays(s: BattleState, events: GameEvent[]) {
     s.lastDamage = 0
     if (!missedTarget) {
       for (const effect of card.effects) {
-        resolveCardEffect(s, card, modifyEffect(s, card, effect), events, x, enemyIndex, cardId)
+        const eff = modifyEffect(s, card, effect)
+        // 重放只是再打一遍这张牌的收益，代价（自损）在首次出牌时已延后记下，这里不再重复
+        if (isSelfHarm(eff)) continue
+        resolveCardEffect(s, card, eff, events, x, enemyIndex, cardId)
       }
     }
     if (
@@ -283,7 +324,9 @@ export function playCard(
   s.cardKill = false
   const fromEvent = events.length
   for (const effect of card.effects) {
-    resolveCardEffect(s, card, modifyEffect(s, card, effect), events, x, enemyIndex, cardId)
+    const eff = modifyEffect(s, card, effect)
+    if (isSelfHarm(eff)) deferSelfHarm(s, card, cardId, eff, x, enemyIndex)
+    else resolveCardEffect(s, card, eff, events, x, enemyIndex, cardId)
   }
   cashPhantomHp(s, events.slice(fromEvent), events)
   // 蜕变：带成长的攻击牌斩杀（这张牌的伤害打死了敌人），该牌成长层数额外 +2
@@ -322,6 +365,8 @@ export function playCard(
   for (let k = 0; k < spear + darkCarvingReplays(s, card); k++)
     queueReplay(s, { ...(s.cards[cardId] ?? card), replay: true }, cardId, x, enemyIndex)
   drainReplays(s, events)
+  // 重放链彻底走完才补算自损（中途停下来选牌时留到 resolvePending 里再算）
+  if (!s.pending && !s.pendingReplays?.length) flushSelfHarm(s, events)
   if (card.oneShot) finishOneShot(s, cardId)
   // 俱焚结算：开始时就有 → 这张牌消耗（一次性已被永久移除，不进消耗堆）并抽 1；精神过载自己给了俱焚也抽 1
   if (blaze) blazeAfterPlay(s, cardId, !card.oneShot, events)
@@ -425,7 +470,9 @@ function autoPlay(s: BattleState, id: string, exhaust: boolean, events: GameEven
   const fromEvent = events.length
   for (const effect of def.effects) {
     if (effect.type === 'exhaustStatusCard') continue
-    resolveCardEffect(s, def, modifyEffect(s, def, effect), events, x, target, id)
+    const eff = modifyEffect(s, def, effect)
+    if (isSelfHarm(eff)) deferSelfHarm(s, def, id, eff, x, target)
+    else resolveCardEffect(s, def, eff, events, x, target, id)
   }
   cashPhantomHp(s, events.slice(fromEvent), events)
   crackEnemies(s, events, true)
@@ -528,6 +575,7 @@ export function resolvePending(state: BattleState, picks: number[]): DispatchRes
     endBattleIfOver(s, events)
     return { state: s, events }
   }
+  if (!s.pendingReplays?.length) flushSelfHarm(s, events)
   if (s.pendingBlazeCards?.length) {
     const queued = s.pendingBlazeCards
     delete s.pendingBlazeCards

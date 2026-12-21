@@ -16,7 +16,7 @@ import {
   type DocStatus,
 } from './docSyncCore'
 
-export type DocKind = 'cards' | 'enemies' | 'sfx' | 'statuses'
+export type DocKind = 'cards' | 'enemies' | 'sfx' | 'statuses' | 'visuals'
 
 const DIR = fileURLToPath(new URL('../docs/generated/', import.meta.url))
 const ENEMIES_JSON = fileURLToPath(new URL('../src/data/enemies.json', import.meta.url))
@@ -25,6 +25,7 @@ const FILES: Record<DocKind, string> = {
   enemies: 'enemies.md',
   sfx: 'sfx.md',
   statuses: 'statuses.md',
+  visuals: 'visuals.md',
 }
 
 /** 数据模块要拿最新的：先清掉模块缓存，再让 Vite 按当前磁盘内容重新加载 */
@@ -100,6 +101,11 @@ const renderers: Record<DocKind, (server: ViteDevServer) => Promise<string>> = {
   enemies: async () =>
     renderEnemiesDoc(JSON.parse(readFileSync(ENEMIES_JSON, 'utf8')) as EnemyData),
   sfx: renderSfx,
+  visuals: async () => {
+    const file = fileURLToPath(new URL('../src/data/visuals.json', import.meta.url))
+    const data = JSON.parse(readFileSync(file, 'utf8'))
+    return '# 像素特效配置\n\n未列出的卡牌、敌人和状态使用自动匹配。\n\n```json\n' + JSON.stringify(data, null, 2) + '\n```\n'
+  },
 }
 
 /**
@@ -128,7 +134,7 @@ export function docSyncPlugin(): Plugin {
     configureServer(server) {
       server.httpServer?.once(
         'listening',
-        () => void syncDocs(server, 'cards', 'enemies', 'sfx', 'statuses'),
+        () => void syncDocs(server, 'cards', 'enemies', 'sfx', 'statuses', 'visuals'),
       )
     },
   }

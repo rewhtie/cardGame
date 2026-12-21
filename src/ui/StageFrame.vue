@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { enterBrowserFullscreen } from '@/platform/window'
 import { setStageLayout } from '@/composables/useStageLayout'
 import { DESIGN_SIZE, fitScale } from '@/settings/settings'
@@ -21,11 +21,43 @@ const viewportStyle = ref<Record<string, string>>({})
 let observer: ResizeObserver | undefined
 let mobileQuery: MediaQueryList | undefined
 const portraitMobile = ref(false)
+/** 玩家点过「已经横屏了，直接进入」：这次会话不再拿横屏提示挡他 */
+const manualEntered = ref(false)
 const entering = ref(false)
 const orientationHint = ref('请将手机横过来，获得完整游戏画面。')
 
+function viewportSize() {
+  const vv = window.visualViewport
+  return { w: vv?.width ?? window.innerWidth, h: vv?.height ?? window.innerHeight }
+}
+
+/**
+ * 手机是否还竖着。
+ * 微信（iOS WebView / X5）旋转后经常不更新 innerWidth / innerHeight，也收不到 resize，
+ * 只看视口尺寸会把玩家永远锁在提示页；尺寸说竖着时再问一次系统方向，
+ * 系统明确报横屏就按横屏放行。玩家手动点过「直接进入」后一律放行。
+ */
+function isPortraitViewport(): boolean {
+  if (manualEntered.value) return false
+  const { w, h } = viewportSize()
+  if (h <= w) return false
+  const type = window.screen?.orientation?.type
+  return !(type === 'landscape-primary' || type === 'landscape-secondary')
+}
+
 function updateOrientation() {
-  portraitMobile.value = !!mobileQuery?.matches && window.innerHeight > window.innerWidth
+  portraitMobile.value = !!mobileQuery?.matches && isPortraitViewport()
+}
+
+/** 手动放行：微信里网页全屏基本不可用，旋转也可能不触发任何事件，给一个明确的出口 */
+function enterAnyway() {
+  manualEntered.value = true
+  portraitMobile.value = false
+  // 遮罩撤掉后视口尺寸可能才更新，下一拍主动重算一次
+  void nextTick(() => {
+    updateViewport()
+    updateScale()
+  })
 }
 
 /** 输入设备变化（接上鼠标 / 拔掉键盘）会改变是否有触摸，紧凑模式要跟着重算 */
@@ -99,10 +131,33 @@ function onFullscreenChange() {
   updateScale()
 }
 
+/** 系统方向变化：有的内核只发这个，不发 resize */
+function onOrientationApiChange() {
+  const wasPortrait = portraitMobile.value
+  updateOrientation()
+  if (wasPortrait && !portraitMobile.value) {
+    updateViewport()
+    updateScale()
+  }
+}
+
+/**
+ * 微信旋转后可能连视觉视口都不更新，所有事件都不发。
+ * 只在横屏遮罩还挂着的时候轮询，遮罩一消失就什么都不做，代价可以忽略。
+ */
+function pollPortrait() {
+  if (!portraitMobile.value) return
+  onOrientationApiChange()
+}
+
+let portraitPoll = 0
+
 onMounted(() => {
   mobileQuery = window.matchMedia('(any-pointer: coarse)')
   mobileQuery.addEventListener('change', onMediaChange)
   window.addEventListener('orientationchange', updateViewport)
+  window.screen?.orientation?.addEventListener?.('change', onOrientationApiChange)
+  document.addEventListener('visibilitychange', onOrientationApiChange)
   document.addEventListener('fullscreenchange', onFullscreenChange)
   document.addEventListener('webkitfullscreenchange', onFullscreenChange)
   observer = new ResizeObserver(updateScale)
@@ -112,16 +167,20 @@ onMounted(() => {
   window.addEventListener('resize', updateViewport)
   window.visualViewport?.addEventListener('resize', updateViewport)
   window.visualViewport?.addEventListener('scroll', updateViewport)
+  portraitPoll = window.setInterval(pollPortrait, 800)
 })
 onBeforeUnmount(() => {
   mobileQuery?.removeEventListener('change', onMediaChange)
   window.removeEventListener('orientationchange', updateViewport)
+  window.screen?.orientation?.removeEventListener?.('change', onOrientationApiChange)
+  document.removeEventListener('visibilitychange', onOrientationApiChange)
   document.removeEventListener('fullscreenchange', onFullscreenChange)
   document.removeEventListener('webkitfullscreenchange', onFullscreenChange)
   observer?.disconnect()
   window.removeEventListener('resize', updateViewport)
   window.visualViewport?.removeEventListener('resize', updateViewport)
   window.visualViewport?.removeEventListener('scroll', updateViewport)
+  clearInterval(portraitPoll)
 })
 
 const stageStyle = computed(() => ({
@@ -151,7 +210,12 @@ const stageStyle = computed(() => ({
         <button type="button" :disabled="entering" @click="enterLandscape">
           {{ entering ? '正在进入…' : '进入游戏' }}
         </button>
-        <p class="landscape-note">支持的浏览器会尝试全屏并锁定横屏；也可以直接手动旋转手机。</p>
+        <button type="button" class="landscape-skip" @click="enterAnyway">
+          已经横屏了，直接进入
+        </button>
+        <p class="landscape-note">
+          支持的浏览器会尝试全屏并锁定横屏；如果手机已经横过来但还停在这一页，点上面的「直接进入」。
+        </p>
       </div>
     </div>
   </Teleport>
@@ -258,6 +322,17 @@ body img {
 .landscape-prompt button:disabled {
   opacity: 0.6;
   cursor: wait;
+}
+
+/* 微信 / 手机内置浏览器里全屏 API 常常不可用，旋转也可能不更新视口：
+   留一个明确的出口，别让玩家卡在提示页 */
+.landscape-prompt .landscape-skip {
+  display: block;
+  width: 100%;
+  margin: 0 auto;
+  background: transparent;
+  color: #e6bd76;
+  border-color: rgba(230, 189, 118, 0.55);
 }
 
 .landscape-prompt .landscape-note {

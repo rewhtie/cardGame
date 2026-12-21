@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PixelFx from './vfx/PixelFx.vue'
 import RunProgress from './RunProgress.vue'
 
 defineProps<{
@@ -13,6 +14,10 @@ defineEmits<{ menu: []; retry: [] }>()
   <div
     class="w-full h-full flex flex-col items-center justify-center gap-6 theme-bg text-slate-100"
   >
+    <div class="absolute inset-0 overflow-hidden opacity-45 pointer-events-none">
+      <PixelFx :fx="victory ? 'ui/confetti' : 'weather/rain'" full loop ambient />
+      <PixelFx v-if="victory" fx="explosions/firework-burst" :size="3" style="top:24%" />
+    </div>
     <div class="text-6xl font-bold" :class="victory ? 'text-amber-400' : 'text-red-400'">
       {{ victory ? '通关！' : '游戏结束' }}
     </div>

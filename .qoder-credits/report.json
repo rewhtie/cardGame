@@ -1,0 +1,779 @@
+{
+  "schemaVersion": 3.2,
+  "generatedAt": "2026-12-10T09:08:12.741Z",
+  "source": "desktop-rich",
+  "usageSource": "transcript-tokens",
+  "availability": {
+    "credits": "unavailable",
+    "roundTrips": "measured",
+    "contextRatio": "measured",
+    "tokens": "measured",
+    "outputTokens": "measured",
+    "cachedTokens": "measured",
+    "categoryShare": "derived",
+    "toolShare": "derived",
+    "fileShare": "derived",
+    "systemPrompt": "derived",
+    "contextWindow": "derived",
+    "compactions": "measured",
+    "compactionCost": "measured",
+    "model": "measured",
+    "title": "measured",
+    "toolCalls": "measured",
+    "fileReads": "measured",
+    "userTurns": "measured",
+    "userContextLimit": "fallback"
+  },
+  "session": {
+    "id": "b5b1a0a2-3783-4c32-825b-a17231e6463b",
+    "title": "生成鸡巴风暴图片",
+    "titleSource": "first-user",
+    "model": "qoder-custom-db61cc34-2b6a-4ebe-80d5-c7b5d710f4ee/claude-opus-5-5",
+    "modelSource": "runtime-config",
+    "cwd": "D:\\userInfo\\github\\cardFire",
+    "turns": 6,
+    "roundTrips": 9,
+    "compactions": 0,
+    "startedAt": "2026-12-10T09:03:39.434Z",
+    "endedAt": "2026-12-10T09:08:12.546Z"
+  },
+  "context": {
+    "contextWindow": 1000000,
+    "contextWindowSource": "derived-from-usage",
+    "systemPromptTokens": 0,
+    "netContextTokens": 2,
+    "peakContextTokens": 4,
+    "peakContextRatio": 0.000004,
+    "peakSessionTokens": 4,
+    "peakSessionRatio": 0.000004,
+    "peakSessionNotable": false,
+    "peakAdvice": {
+      "level": "low",
+      "tone": "info",
+      "text": "低于盈亏线（39%）。此时压缩在 token 上是亏的：省下的还不够付摘要输出加压缩后重读，别压"
+    },
+    "userContextLimit": 200000,
+    "userContextLimitSource": "default",
+    "peakUserRatio": 0.00002,
+    "peakUserAdvice": {
+      "level": "low",
+      "tone": "info",
+      "text": "低于盈亏线（39%）。此时压缩在 token 上是亏的：省下的还不够付摘要输出加压缩后重读，别压"
+    },
+    "currentContextTokens": 2,
+    "netUserRatio": 0.00001,
+    "netUserAdvice": {
+      "level": "low",
+      "tone": "info",
+      "text": "低于盈亏线（39%）。此时压缩在 token 上是亏的：省下的还不够付摘要输出加压缩后重读，别压"
+    },
+    "netWindowRatio": 0.000002,
+    "observedAutoCompactions": 0,
+    "observedAutoTriggerTokens": null,
+    "autoTriggerRatio": null,
+    "thresholdNotEnforced": true
+  },
+  "totals": {
+    "billedInputTokens": 20,
+    "netContextTokens": 2,
+    "peakContextTokens": 4,
+    "amplification": 10,
+    "attributedTokens": 20,
+    "coverage": 1,
+    "credits": 0,
+    "originalCredits": 0,
+    "outputTokens": 4823,
+    "cachedTokens": 442026,
+    "cachedTrips": 8,
+    "cachedShare": 22101.3,
+    "toolCalls": 24,
+    "fileReads": 5
+  },
+  "creditsCoverage": {
+    "trips": 0,
+    "roundTrips": 9,
+    "tokens": 0,
+    "tokenShare": 0,
+    "full": false
+  },
+  "compactionCost": {
+    "count": 0,
+    "items": [],
+    "totals": {
+      "preTokens": 0,
+      "postTokens": 0,
+      "savedTokens": 0,
+      "measured": 0
+    }
+  },
+  "proxy": {
+    "matched": 0,
+    "requests": 9,
+    "breakdown": {
+      "proxy": 0,
+      "transcriptTokens": 9,
+      "transcriptRatio": 0
+    },
+    "logPath": "C:\\Users\\admin\\.qoder-credits-proxy\\usage.jsonl",
+    "logExists": false,
+    "logRecords": 0,
+    "configured": false,
+    "enabled": true,
+    "port": 49787,
+    "lastRecordAt": null,
+    "dormant": false,
+    "status": null,
+    "statusSuperseded": false
+  },
+  "byCategory": [
+    {
+      "key": "tool_result",
+      "label": "工具返回",
+      "tokens": 5,
+      "share": 0.25478412706614895
+    },
+    {
+      "key": "assistant_thinking",
+      "label": "模型思考",
+      "tokens": 4,
+      "share": 0.1921145569814084
+    },
+    {
+      "key": "assistant_tool_use",
+      "label": "工具调用",
+      "tokens": 2,
+      "share": 0.12049389176728878
+    },
+    {
+      "key": "assistant_text",
+      "label": "模型回复",
+      "tokens": 1,
+      "share": 0.04647794984415944
+    },
+    {
+      "key": "user_input",
+      "label": "用户输入",
+      "tokens": 3,
+      "share": 0.13064977599972122
+    },
+    {
+      "key": "attachment",
+      "label": "附件/技能",
+      "tokens": 5,
+      "share": 0.25547969834127315
+    }
+  ],
+  "byCategoryDetail": [
+    {
+      "key": "tool_result",
+      "label": "工具返回",
+      "tokens": 5,
+      "share": 0.25478412706614895,
+      "children": [
+        {
+          "tool": "mcp_list",
+          "label": "（无路径）",
+          "kind": "other",
+          "tokens": 2,
+          "share": 0.1070734300579534,
+          "catShare": 0.42025157254067946,
+          "trips": 9
+        },
+        {
+          "tool": "Bash",
+          "label": "（无路径）",
+          "kind": "shell",
+          "tokens": 2,
+          "share": 0.10467242669256552,
+          "catShare": 0.41082789535546566,
+          "trips": 102
+        },
+        {
+          "tool": "Read",
+          "label": "tools/img_gen.py",
+          "kind": "read",
+          "tokens": 0,
+          "share": 0.014698668791012243,
+          "catShare": 0.05769067704596866,
+          "trips": 5
+        },
+        {
+          "tool": "Read",
+          "label": "C:/Users/admin/AppData/Local/Temp/qoder-cli-cn/D--userInfo-github-cardFire/1a46d91d-191b-4cbd-ad0b-3b0370b2c34e/tasks/b35x7u4zf.output",
+          "kind": "read",
+          "tokens": 0,
+          "share": 0.00973934693816104,
+          "catShare": 0.038225877923833286,
+          "trips": 9
+        },
+        {
+          "tool": "ImageGen",
+          "label": "（无路径）",
+          "kind": "other",
+          "tokens": 0,
+          "share": 0.008314076654527717,
+          "catShare": 0.032631847008150375,
+          "trips": 18
+        },
+        {
+          "tool": "Grep",
+          "label": "llm-key|llm_key|LLM_KEY",
+          "kind": "search",
+          "tokens": 0,
+          "share": 0.005183640707404269,
+          "catShare": 0.020345226239539063,
+          "trips": 6
+        },
+        {
+          "tool": "AskUserQuestion",
+          "label": "（无路径）",
+          "kind": "other",
+          "tokens": 0,
+          "share": 0.0036225619709013626,
+          "catShare": 0.014218161910694091,
+          "trips": 9
+        },
+        {
+          "tool": "Write",
+          "label": "C:/Users/admin/AppData/Local/Temp/img_edit_oneshot.py",
+          "kind": "write",
+          "tokens": 0,
+          "share": 0.000631535801694999,
+          "catShare": 0.0024787093645399464,
+          "trips": 3
+        },
+        {
+          "tool": "Skill",
+          "label": "（无路径）",
+          "kind": "other",
+          "tokens": 0,
+          "share": 0.000534476356362496,
+          "catShare": 0.002097761593381095,
+          "trips": 9
+        },
+        {
+          "tool": "Read",
+          "label": "tools/_gen/doodle-clean.png",
+          "kind": "read",
+          "tokens": 0,
+          "share": 0.00031396309556595977,
+          "catShare": 0.0012322710177484735,
+          "trips": 1
+        }
+      ]
+    },
+    {
+      "key": "assistant_thinking",
+      "label": "模型思考",
+      "tokens": 4,
+      "share": 0.1921145569814084,
+      "children": []
+    },
+    {
+      "key": "assistant_tool_use",
+      "label": "工具调用",
+      "tokens": 2,
+      "share": 0.12049389176728878,
+      "children": [
+        {
+          "tool": "Bash",
+          "label": "（无路径）",
+          "kind": "shell",
+          "tokens": 1,
+          "share": 0.05161697201221064,
+          "catShare": 0.42837832901852885,
+          "trips": 102
+        },
+        {
+          "tool": "ImageGen",
+          "label": "（无路径）",
+          "kind": "other",
+          "tokens": 1,
+          "share": 0.02523916127267343,
+          "catShare": 0.20946423841482445,
+          "trips": 18
+        },
+        {
+          "tool": "Skill",
+          "label": "（无路径）",
+          "kind": "other",
+          "tokens": 0,
+          "share": 0.017697106021780425,
+          "catShare": 0.14687139540615926,
+          "trips": 9
+        },
+        {
+          "tool": "AskUserQuestion",
+          "label": "（无路径）",
+          "kind": "other",
+          "tokens": 0,
+          "share": 0.011877252363611025,
+          "catShare": 0.09857140631285856,
+          "trips": 9
+        },
+        {
+          "tool": "Write",
+          "label": "C:/Users/admin/AppData/Local/Temp/img_edit_oneshot.py",
+          "kind": "write",
+          "tokens": 0,
+          "share": 0.009306843393399985,
+          "catShare": 0.0772391301907187,
+          "trips": 3
+        },
+        {
+          "tool": "Read",
+          "label": "C:/Users/admin/AppData/Local/Temp/qoder-cli-cn/D--userInfo-github-cardFire/1a46d91d-191b-4cbd-ad0b-3b0370b2c34e/tasks/b35x7u4zf.output",
+          "kind": "read",
+          "tokens": 0,
+          "share": 0.0023754504727222046,
+          "catShare": 0.019714281262571708,
+          "trips": 9
+        },
+        {
+          "tool": "mcp_list",
+          "label": "（无路径）",
+          "kind": "other",
+          "tokens": 0,
+          "share": 0.001068952712724992,
+          "catShare": 0.00887142656815727,
+          "trips": 9
+        },
+        {
+          "tool": "Grep",
+          "label": "llm-key|llm_key|LLM_KEY",
+          "kind": "search",
+          "tokens": 0,
+          "share": 0.0007552324209463173,
+          "catShare": 0.0062678066901922826,
+          "trips": 6
+        },
+        {
+          "tool": "Read",
+          "label": "tools/img_gen.py",
+          "kind": "read",
+          "tokens": 0,
+          "share": 0.0004522667320311459,
+          "catShare": 0.0037534411528894244,
+          "trips": 5
+        },
+        {
+          "tool": "Read",
+          "label": "tools/_gen/doodle-clean.png",
+          "kind": "read",
+          "tokens": 0,
+          "share": 0.00010465436518865326,
+          "catShare": 0.0008685449830998358,
+          "trips": 1
+        }
+      ]
+    },
+    {
+      "key": "assistant_text",
+      "label": "模型回复",
+      "tokens": 1,
+      "share": 0.04647794984415944,
+      "children": []
+    },
+    {
+      "key": "user_input",
+      "label": "用户输入",
+      "tokens": 3,
+      "share": 0.13064977599972122,
+      "children": []
+    },
+    {
+      "key": "attachment",
+      "label": "附件/技能",
+      "tokens": 5,
+      "share": 0.25547969834127315,
+      "children": []
+    }
+  ],
+  "byTool": [
+    {
+      "tool": "Bash",
+      "tokens": 3,
+      "calls": 14,
+      "perCall": 0,
+      "share": 0.15628939870477615
+    },
+    {
+      "tool": "mcp_list",
+      "tokens": 2,
+      "calls": 1,
+      "perCall": 2,
+      "share": 0.10814238277067838
+    },
+    {
+      "tool": "ImageGen",
+      "tokens": 1,
+      "calls": 2,
+      "perCall": 0,
+      "share": 0.03355323792720115
+    },
+    {
+      "tool": "Read",
+      "tokens": 1,
+      "calls": 3,
+      "perCall": 0,
+      "share": 0.02768435039468125
+    },
+    {
+      "tool": "Skill",
+      "tokens": 0,
+      "calls": 1,
+      "perCall": 0,
+      "share": 0.018231582378142923
+    },
+    {
+      "tool": "AskUserQuestion",
+      "tokens": 0,
+      "calls": 1,
+      "perCall": 0,
+      "share": 0.015499814334512385
+    },
+    {
+      "tool": "Grep",
+      "tokens": 0,
+      "calls": 1,
+      "perCall": 0,
+      "share": 0.005938873128350588
+    },
+    {
+      "tool": "Write",
+      "tokens": 0,
+      "calls": 1,
+      "perCall": 0,
+      "share": 0.009938379195094986
+    }
+  ],
+  "byFile": [
+    {
+      "attr": "file:C:\\Users\\admin\\AppData\\Local\\Temp\\qoder-cli-cn\\D--userInfo-github-cardFire\\1a46d91d-191b-4cbd-ad0b-3b0370b2c34e\\tasks\\b35x7u4zf.output",
+      "label": "C:/Users/admin/AppData/Local/Temp/qoder-cli-cn/D--userInfo-github-cardFire/1a46d91d-191b-4cbd-ad0b-3b0370b2c34e/tasks/b35x7u4zf.output",
+      "kind": "read",
+      "tool": "Read",
+      "selfTokens": 204,
+      "reads": 1,
+      "trips": 18,
+      "billed": 0,
+      "perRead": 0,
+      "share": 0.012114797410883246
+    },
+    {
+      "attr": "file:llm-key|llm_key|LLM_KEY",
+      "label": "llm-key|llm_key|LLM_KEY",
+      "kind": "search",
+      "tool": "Grep",
+      "selfTokens": 173,
+      "reads": 1,
+      "trips": 12,
+      "billed": 0,
+      "perRead": 0,
+      "share": 0.005938873128350588
+    },
+    {
+      "attr": "file:D:\\userInfo\\github\\cardFire\\tools\\img_gen.py",
+      "label": "tools/img_gen.py",
+      "kind": "read",
+      "tool": "Read",
+      "selfTokens": 536,
+      "reads": 1,
+      "trips": 10,
+      "billed": 0,
+      "perRead": 0,
+      "share": 0.01515093552304339
+    },
+    {
+      "attr": "file:C:\\Users\\admin\\AppData\\Local\\Temp\\img_edit_oneshot.py",
+      "label": "C:/Users/admin/AppData/Local/Temp/img_edit_oneshot.py",
+      "kind": "write",
+      "tool": "Write",
+      "selfTokens": 598,
+      "reads": 1,
+      "trips": 6,
+      "billed": 0,
+      "perRead": 0,
+      "share": 0.009938379195094986
+    },
+    {
+      "attr": "file:D:\\userInfo\\github\\cardFire\\tools\\_gen\\doodle-clean.png",
+      "label": "tools/_gen/doodle-clean.png",
+      "kind": "read",
+      "tool": "Read",
+      "selfTokens": 76,
+      "reads": 1,
+      "trips": 2,
+      "billed": 0,
+      "perRead": 0,
+      "share": 0.00041861746075461305
+    }
+  ],
+  "byAttr": [
+    {
+      "attr": "attachment",
+      "tokens": 5,
+      "share": 0.25547969834127315
+    },
+    {
+      "attr": "assistant_thinking",
+      "tokens": 4,
+      "share": 0.1921145569814084
+    },
+    {
+      "attr": "user_input",
+      "tokens": 3,
+      "share": 0.13064977599972122
+    },
+    {
+      "attr": "tool_result|Bash",
+      "tokens": 2,
+      "share": 0.10467242669256552
+    },
+    {
+      "attr": "tool_result|mcp_list",
+      "tokens": 2,
+      "share": 0.1070734300579534
+    },
+    {
+      "attr": "assistant_text",
+      "tokens": 1,
+      "share": 0.04647794984415944
+    },
+    {
+      "attr": "tool_use|ImageGen",
+      "tokens": 1,
+      "share": 0.02523916127267343
+    },
+    {
+      "attr": "tool_use|Bash",
+      "tokens": 1,
+      "share": 0.05161697201221064
+    },
+    {
+      "attr": "system",
+      "tokens": 0,
+      "share": 0
+    },
+    {
+      "attr": "tool_result|ImageGen",
+      "tokens": 0,
+      "share": 0.008314076654527717
+    },
+    {
+      "attr": "tool_use|Skill",
+      "tokens": 0,
+      "share": 0.017697106021780425
+    },
+    {
+      "attr": "tool_result|Skill",
+      "tokens": 0,
+      "share": 0.000534476356362496
+    },
+    {
+      "attr": "tool_use|Read",
+      "tokens": 0,
+      "share": 0.0029323715699420038
+    },
+    {
+      "attr": "tool_result|Read",
+      "tokens": 0,
+      "share": 0.024751978824739243
+    },
+    {
+      "attr": "tool_use|mcp_list",
+      "tokens": 0,
+      "share": 0.001068952712724992
+    },
+    {
+      "attr": "tool_use|AskUserQuestion",
+      "tokens": 0,
+      "share": 0.011877252363611025
+    },
+    {
+      "attr": "tool_result|AskUserQuestion",
+      "tokens": 0,
+      "share": 0.0036225619709013626
+    },
+    {
+      "attr": "tool_use|Grep",
+      "tokens": 0,
+      "share": 0.0007552324209463173
+    },
+    {
+      "attr": "tool_result|Grep",
+      "tokens": 0,
+      "share": 0.005183640707404269
+    },
+    {
+      "attr": "tool_use|Write",
+      "tokens": 0,
+      "share": 0.009306843393399985
+    },
+    {
+      "attr": "tool_result|Write",
+      "tokens": 0,
+      "share": 0.000631535801694999
+    }
+  ],
+  "byRequest": [
+    {
+      "index": 1,
+      "time": "17:06",
+      "ratio": 0.000004,
+      "inputTokens": 4,
+      "outputTokens": 649,
+      "usageSource": "transcript-tokens",
+      "credits": 0,
+      "originalCredits": 0,
+      "afterCompact": false
+    },
+    {
+      "index": 2,
+      "time": "17:06",
+      "ratio": 0.000002,
+      "inputTokens": 2,
+      "outputTokens": 241,
+      "usageSource": "transcript-tokens",
+      "credits": 0,
+      "originalCredits": 0,
+      "afterCompact": false
+    },
+    {
+      "index": 3,
+      "time": "17:06",
+      "ratio": 0.000002,
+      "inputTokens": 2,
+      "outputTokens": 587,
+      "usageSource": "transcript-tokens",
+      "credits": 0,
+      "originalCredits": 0,
+      "afterCompact": false
+    },
+    {
+      "index": 4,
+      "time": "17:06",
+      "ratio": 0.000002,
+      "inputTokens": 2,
+      "outputTokens": 63,
+      "usageSource": "transcript-tokens",
+      "credits": 0,
+      "originalCredits": 0,
+      "afterCompact": false
+    },
+    {
+      "index": 5,
+      "time": "17:06",
+      "ratio": 0.000002,
+      "inputTokens": 2,
+      "outputTokens": 1239,
+      "usageSource": "transcript-tokens",
+      "credits": 0,
+      "originalCredits": 0,
+      "afterCompact": false
+    },
+    {
+      "index": 6,
+      "time": "17:06",
+      "ratio": 0.000002,
+      "inputTokens": 2,
+      "outputTokens": 1206,
+      "usageSource": "transcript-tokens",
+      "credits": 0,
+      "originalCredits": 0,
+      "afterCompact": false
+    },
+    {
+      "index": 7,
+      "time": "17:07",
+      "ratio": 0.000002,
+      "inputTokens": 2,
+      "outputTokens": 284,
+      "usageSource": "transcript-tokens",
+      "credits": 0,
+      "originalCredits": 0,
+      "afterCompact": false
+    },
+    {
+      "index": 8,
+      "time": "17:08",
+      "ratio": 0.000002,
+      "inputTokens": 2,
+      "outputTokens": 104,
+      "usageSource": "transcript-tokens",
+      "credits": 0,
+      "originalCredits": 0,
+      "afterCompact": false
+    },
+    {
+      "index": 9,
+      "time": "17:08",
+      "ratio": 0.000002,
+      "inputTokens": 2,
+      "outputTokens": 450,
+      "usageSource": "transcript-tokens",
+      "credits": 0,
+      "originalCredits": 0,
+      "afterCompact": false
+    }
+  ],
+  "identity": {
+    "sumAttributed": 20,
+    "billedInputTokens": 20,
+    "absDiff": 0,
+    "ok": true
+  },
+  "pluginVersion": "2.7.4",
+  "selfCmd": "\"C:\\Users\\admin\\.qoder-cn\\plugins\\cache\\qoder-marketplace\\qoder-credits-inspector\\2.7.4\\bin\\credits-inspector.cmd\" cli",
+  "linkHealth": {
+    "matched": 0,
+    "requests": 9,
+    "coverage": 0,
+    "usageSource": "transcript-tokens",
+    "breakdown": {
+      "proxy": 0,
+      "transcriptTokens": 9,
+      "transcriptRatio": 0
+    },
+    "logRecords": 0,
+    "lastRecordAt": null,
+    "recentRequests": 0,
+    "proxyErrors": null,
+    "clientAbort": null,
+    "clientAbortMaxMs": null,
+    "upstreamRejected": null,
+    "aborted": null,
+    "truncated": null,
+    "noUsage": null,
+    "slowestMs": null,
+    "supersededFailure": null
+  },
+  "subagents": {
+    "scanned": false,
+    "dir": null,
+    "probedPaths": [
+      "C:\\Users\\admin\\.qoder-cn\\projects\\D--userInfo-github-cardFire\\b5b1a0a2-3783-4c32-825b-a17231e6463b\\subagents",
+      "C:\\Users\\admin\\.qoder-cn\\projects\\b5b1a0a2-3783-4c32-825b-a17231e6463b\\subagents"
+    ],
+    "reason": "no-dir",
+    "count": 0,
+    "items": [],
+    "totals": {
+      "roundTrips": 0,
+      "billedInputTokens": 0,
+      "credits": 0,
+      "originalCredits": 0
+    },
+    "combined": {
+      "roundTrips": 9,
+      "billedInputTokens": 20,
+      "credits": 0,
+      "originalCredits": 0
+    }
+  },
+  "manual": null,
+  "artifacts": {
+    "report": "report.json",
+    "canvas": "生成鸡巴风暴图片__b5b1a0a2.canvas.tsx"
+  }
+}

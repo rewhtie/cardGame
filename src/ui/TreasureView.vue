@@ -6,6 +6,7 @@ const opened = new WeakMap<GameMap, string>()
 </script>
 
 <script setup lang="ts">
+import PixelFx from './vfx/PixelFx.vue'
 import Emoji from '@/ui/Emoji.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { playSfx } from '@/composables/useSfx'
@@ -123,6 +124,7 @@ watch(
   <div class="treasure theme-bg" :class="`is-${phase}`">
     <div class="stage">
       <div class="floor-shadow chest-shadow" />
+      <PixelFx v-if="phase === 'opening'" fx="pickups/collect-burst" :size="3" :duration="550" />
 
       <!-- 箱口透出的烛光与微尘 -->
       <div class="light">

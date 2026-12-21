@@ -127,7 +127,14 @@ export function overdraw(
 ) {
   const before = s.player.statuses[record] ?? 0
   addStatus(s, 'player', 0, record, n, events)
-  if ((s.player.statuses[record] ?? 0) > before) shiftStatus(s, 'player', 0, stat, -n, events)
+  if ((s.player.statuses[record] ?? 0) <= before) return
+  shiftStatus(s, 'player', 0, stat, -n, events)
+  // 每笔透支各自记下打出的回合：到下个回合结束时只恢复这一笔，不会和别的透支一起结账
+  if (stat === 'strength' || stat === 'dexterity')
+    s.overdraftDue = [
+      ...(s.overdraftDue ?? []),
+      { turn: s.turn, strength: stat === 'strength' ? n : 0, dexterity: stat === 'dexterity' ? n : 0 },
+    ]
 }
 
 /** 获得「回合结束失去」的临时层数：状态本身照常叠加，另记一笔供回合结束扣除 */

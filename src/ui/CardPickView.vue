@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { isForgeable, resolveCards, upgradeCard } from '@/engine/enchant'
 import type { CardDef } from '@/engine/types'
 import CardPanel from './CardPanel.vue'
+import Emoji from './Emoji.vue'
 import UpgradableCard from './UpgradableCard.vue'
 
 /**
@@ -12,6 +13,8 @@ import UpgradableCard from './UpgradableCard.vue'
 const props = defineProps<{
   title: string
   hint: string
+  /** 标题前的图标：emoji 或 assets/emoji 下的文件名（如 relic-kingdom-seal），由 Emoji 统一渲染 */
+  icon?: string
   deck: string[]
   cards: Readonly<Record<string, CardDef>>
   count: number
@@ -48,7 +51,8 @@ function toggle(index: number) {
   <div
     class="absolute inset-0 z-[55] flex items-center justify-center p-8 theme-bg text-slate-100"
   >
-    <CardPanel :title="title" :hint="`${hint}（已选 ${selected.length}/${need}）`">
+    <CardPanel :hint="`${hint}（已选 ${selected.length}/${need}）`">
+      <template #title><Emoji v-if="icon" :e="icon" /> {{ title }}</template>
       <div class="flex flex-wrap justify-center gap-4">
         <UpgradableCard
           v-for="item in items"

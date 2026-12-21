@@ -1,3 +1,4 @@
+import { beats, type Beat } from '@/vfx/beats'
 import { reactive, ref, shallowRef } from 'vue'
 import type { CardDef, GameEvent, Intent } from '@/engine/types'
 import { playSfx } from './useSfx'
@@ -115,13 +116,14 @@ export interface FxTicket {
 }
 
 interface Entry {
+  beat: Beat
   event: GameEvent
   prev?: GameEvent
   batch: { completed: number; waiters: { count: number; resolve: () => void }[] }
 }
 
 /** 战斗界面注册的事件播放器：返回的 Promise 兑现即代表这个事件的动画演完 */
-type FxHandler = (event: GameEvent, prev?: GameEvent) => Promise<void> | void
+type FxHandler = (event: GameEvent, prev: GameEvent | undefined, beat: Beat) => Promise<void> | void
 let handler: FxHandler | null = null
 /** 放行正在等待的旧 handler 动画：界面卸载 / 换 handler 后，旧 Promise 可能因计时器被清而永不兑现 */
 let releaseCurrent: (() => void) | null = null
@@ -167,7 +169,7 @@ async function drain() {
     const entry = queue.shift() as Entry
     try {
       playEventSfx(entry.event, entry.prev)
-      const played = handler?.(entry.event, entry.prev)
+      const played = handler?.(entry.event, entry.prev, entry.beat)
       if (played) {
         await Promise.race([played, new Promise<void>((resolve) => (releaseCurrent = resolve))])
         releaseCurrent = null
@@ -190,13 +192,14 @@ async function drain() {
 /** 把一批事件排进演出队列；数值立刻记入 lag，随各事件演完逐个落地 */
 export function enqueueFx(events: GameEvent[]): FxTicket {
   const batch: Entry['batch'] = { completed: 0, waiters: [] }
+  const timing = beats(events)
   events.forEach((event, i) => {
     settle(event, 1)
     if (event.type === 'enemyActed') {
       lag.intent[event.enemyIndex] = (lag.intent[event.enemyIndex] ?? 0) + 1
       lag.intentPreview[event.enemyIndex] = event.intent
     }
-    queue.push({ event, prev: events[i - 1], batch })
+    queue.push({ event, beat: timing[i]!, prev: events[i - 1], batch })
   })
   const reached = (count: number) =>
     batch.completed >= count

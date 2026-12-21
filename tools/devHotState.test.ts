@@ -1,3 +1,4 @@
+import * as timing from '../src/vfx/beats'
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ModuleKind, transpileModule } from 'typescript'
@@ -167,6 +168,7 @@ describe('对局开发刷新恢复', () => {
     vi.useFakeTimers()
     const fx = evaluate<typeof import('../src/composables/useFx')>('../src/composables/useFx.ts', undefined, {
       vue,
+      '@/vfx/beats': timing,
       './useSfx': { playSfx: vi.fn() },
       './sfxResolve': { sfxSlotsForEvent: () => [] },
     })

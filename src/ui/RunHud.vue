@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PixelFx from './vfx/PixelFx.vue'
 import Emoji from '@/ui/Emoji.vue'
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { potions as potionDefs, relics as relicDefs } from '@/data/items'
@@ -35,6 +36,13 @@ const emit = defineEmits<{
 }>()
 
 /** 金币变化动画：数字弹一下，旁边飘出 +N / -N（key 自增以重播） */
+const relicPulse = ref<Record<string, number>>({})
+watch(() => props.relicState, (now, before) => {
+  if (!now || !before) return
+  for (const id of props.relics) {
+    if ((now[id] ?? 0) !== (before[id] ?? 0)) relicPulse.value[id] = (relicPulse.value[id] ?? 0) + 1
+  }
+})
 const goldFx = ref<{ key: number; delta: number } | null>(null)
 let goldKey = 0
 let goldTimer = 0
@@ -196,6 +204,10 @@ const hintOf = (id: string | undefined) => {
   <div
     class="absolute top-0 left-0 right-0 z-10 flex flex-col pointer-events-none text-slate-100 text-sm"
   >
+    <!-- 底玻璃：状态栏背后压暗 + 虚化，别的界面（商店等）滚到这儿只会糊成一片，不会和遗物图标打架。
+         单独一层而不是给根节点加 backdrop-filter：根节点里有 fixed 定位的子元素，
+         一旦成为 fixed 的包含块，用药水的拖拽坐标就全偏了 -->
+    <div class="hud-glass" aria-hidden="true" />
     <!-- 第一行：人物、生命、药水、金币 -->
     <div class="hud flex items-center gap-4 min-w-0 px-4 py-2 pointer-events-auto">
       <!-- 人物头像：头盔剪影 -->
@@ -268,6 +280,7 @@ const hintOf = (id: string | undefined) => {
       </span>
 
       <span class="stat text-amber-300 gold-stat">
+        <PixelFx v-if="goldFx" :key="goldFx.key" :fx="goldFx.delta > 0 ? 'ui/coin-collect' : 'pickups/collect-burst'" :size="0.85" :duration="580" />
         <span :key="goldFx?.key ?? 0" :class="goldFx ? 'gold-pop' : ''"><Emoji e="💰" /> {{ gold }}</span>
         <span
           v-if="goldFx"
@@ -316,6 +329,7 @@ const hintOf = (id: string | undefined) => {
           align="left"
         >
           <span class="text-lg flex-none relic relative" :class="{ spent: relicSpent(id, relicState ?? {}) }">
+            <PixelFx v-if="relicPulse[id]" :key="relicPulse[id]" fx="pickups/collect-burst" :size="0.8" :duration="490" />
             <Emoji :e="relicDefs[id]!.icon" />
             <span v-if="relicCounter(id, relicState ?? {}) !== undefined" class="relic-count">{{
               relicCounter(id, relicState ?? {})
@@ -354,10 +368,20 @@ const hintOf = (id: string | undefined) => {
 </template>
 
 <style scoped>
-/* 顶栏：深色玻璃底，下沿一道金色细线收边 */
-.hud {
-  background: linear-gradient(180deg, rgba(15, 20, 40, 0.92), rgba(22, 27, 50, 0.8));
+/* 状态栏底玻璃：深色渐变 + 背景虚化。
+   旧内核（部分微信 X5）没有 backdrop-filter，退化成下面这层不透明度仍能把内容挡住 */
+.hud-glass {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(15, 20, 40, 0.96), rgba(22, 27, 50, 0.9));
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+/* 顶栏本身不再自带底色，交给上面的底玻璃统一铺满两行（第一行 + 遗物行） */
+.hud {
+  background: transparent;
 }
 /* 生命、金币：圆角胶囊 */
 .gold-stat {

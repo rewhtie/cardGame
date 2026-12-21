@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PixelFx from './vfx/PixelFx.vue'
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { playSfx } from '@/composables/useSfx'
 import type { CardDef } from '@/engine/types'
@@ -32,6 +33,7 @@ const particles = Array.from({ length: 34 }, (_, i) => ({
 
 <template>
   <div class="card-remove" :style="style" aria-hidden="true" @animationend.self="emit('done')">
+    <PixelFx v-if="index < 4" fx="fire/flame-pillar" :delay="delay+320" :duration="850" />
     <div class="burning-card">
       <CardView :card="card" :playable="true" />
       <div class="char" />

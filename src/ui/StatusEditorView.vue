@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import VisualEditor from './vfx/VisualEditor.vue'
 import Emoji from '@/ui/Emoji.vue'
 import { useDevHotState } from '@/composables/useDevHotState'
 import { computed, ref } from 'vue'
@@ -117,7 +118,7 @@ const hookDetails = computed(() => {
   <div class="ed">
     <header class="ed-head">
       <span class="ed-title"><Emoji e="☠️" /> 状态面板</span>
-      <span class="ed-tag">仅开发模式 · 只读</span>
+      <span class="ed-tag">仅开发模式 · 数值只读</span>
       <span class="ed-hint">所有内容取自 statuses.ts；要改效果或文字，直接改代码</span>
       <button class="ed-btn" style="margin-left: auto" @click="$emit('close')">关闭</button>
     </header>
@@ -141,6 +142,7 @@ const hookDetails = computed(() => {
       </aside>
 
       <main v-if="current && preview" class="ed-form">
+        <VisualEditor :id="current.id" :key="current.id" group="status" />
         <div class="ed-card">
           <h3><Emoji :e="current.icon" /> {{ current.name }}&#x3000;<span class="ed-item-sub">{{ current.id }}</span></h3>
           <div>{{ current.text }}</div>
