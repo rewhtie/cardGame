@@ -4,7 +4,7 @@ import { enemyCatalog } from '@/data/enemies'
 import { rawId } from '@/engine/enchant'
 import { statusById } from '@/engine/statuses'
 import type { BattleState, EnemyState, GameEvent } from '@/engine/types'
-import { attacks, auras, monsterAttacks, options, quality, ruleFor, styles } from '@/vfx/game'
+import { attacks, auras, cardBackdrop, monsterAttacks, options, quality, ruleFor, styles } from '@/vfx/game'
 import type { Visual, Motion } from '@/vfx/rules'
 import type { useBattleFx } from './useBattleFx'
 const bosses = new Set(enemyCatalog.filter((x) => x.role === 'boss').map((x) => x.def.id))
@@ -29,6 +29,7 @@ export function usePixels(
 ) {
   const { spriteOf, toStage, lunge } = fx
   const bursts = ref<Burst[]>([])
+  const backdrop = ref<{ key: number; id: string; duration: number }>()
   let seq = 0
   function point(el: HTMLElement) {
     const r = el.getBoundingClientRect()
@@ -63,6 +64,7 @@ export function usePixels(
     bursts.value = bursts.value.filter((x) => x.key !== key)
   }
   const reset = () => {
+    backdrop.value = undefined
     bursts.value = []
   }
   function arrival(i: number) {
@@ -124,6 +126,11 @@ export function usePixels(
     return { motion, visual, rare, hit: rule.hit }
   }
   function playCard(id: string, b: Beat) {
+    const scene = cardBackdrop(id)
+    if (scene && quality.value === 2) {
+      const duration = scene === 'transitions/slash-wipe' ? 420 : 760
+      backdrop.value = { key: ++seq, id: scene, duration: duration / options.speed }
+    }
     const el = spriteOf('player'),
       { motion, visual, rare } = cardProfile(id)
     if (!b.total) burst(el, visual, rare ? 2.8 : 1.9, rare ? 850 : 480)
@@ -190,5 +197,5 @@ export function usePixels(
           : (rule.gain ?? fallback)
     burst(spriteOf(e.target, e.enemyIndex), visual, trigger ? 2.7 : 2.1, trigger ? 520 : 390)
   }
-  return { burst, bursts, remove, reset, playCard, enemyAction, damage, status }
+  return { burst, bursts, backdrop, remove, reset, playCard, enemyAction, damage, status }
 }

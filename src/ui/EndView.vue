@@ -15,7 +15,7 @@ defineEmits<{ menu: []; retry: [] }>()
     class="w-full h-full flex flex-col items-center justify-center gap-6 theme-bg text-slate-100"
   >
     <div class="absolute inset-0 overflow-hidden opacity-45 pointer-events-none">
-      <PixelFx :fx="victory ? 'ui/confetti' : 'weather/rain'" full loop ambient />
+      <PixelFx :fx="victory ? 'ui/confetti' : 'weather/rain'" full ambient :duration="1100" />
       <PixelFx v-if="victory" fx="explosions/firework-burst" :size="3" style="top:24%" />
     </div>
     <div class="text-6xl font-bold" :class="victory ? 'text-amber-400' : 'text-red-400'">

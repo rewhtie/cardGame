@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import PixelFx from './vfx/PixelFx.vue'
 import { computed, ref, watch } from 'vue'
 import { fxBatch, fxTimes, lag } from '@/composables/useFx'
 import { playSfx } from '@/composables/useSfx'
@@ -300,14 +299,6 @@ watch(fxBatch, (b) => {
       @menu="emit('menu')"
     />
 
-    <div class="absolute inset-0 overflow-hidden pointer-events-none opacity-35" aria-hidden="true">
-      <PixelFx v-if="run.screen === 'map'" fx="weather/falling-leaves" full loop ambient />
-      <PixelFx v-else-if="run.screen === 'battle'" fx="weather/fireflies" full loop ambient />
-      <PixelFx v-else-if="run.screen === 'event'" fx="weather/fog" full loop ambient />
-      <PixelFx v-else-if="run.screen === 'shop'" fx="weather/god-rays" full loop ambient />
-      <PixelFx v-else-if="run.screen === 'reward'" fx="ui/confetti" full :duration="1150" />
-      <PixelFx :key="run.screen" fx="transitions/pixel-dissolve" full ambient :duration="355" />
-    </div>
     <RunHud
       v-if="showHud"
       :hp="hudHp"

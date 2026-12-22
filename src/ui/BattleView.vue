@@ -177,7 +177,7 @@ const enemies = computed(() =>
   }),
 )
 const pixels = usePixels(fx, () => props.state, () => character.value.id, () => enemies.value)
-const { bursts } = pixels
+const { bursts, backdrop } = pixels
 const { mentalFx, overloadFx, spearFx, resetCinema } = useBattleCinema({ cards, fx, pixels })
 const shownBlock = computed(() => props.state.player.block + lag.playerBlock)
 const playerHp = computed(() => Math.max(0, props.state.player.hp + lag.playerHp))
@@ -271,6 +271,10 @@ onBeforeUnmount(() => {
       :has-relics="hasRelics"
       @action="emit('action', $event)"
     />
+
+    <div v-if="backdrop" :key="backdrop.key" class="absolute inset-0 pointer-events-none opacity-35" aria-hidden="true">
+      <PixelFx :fx="backdrop.id" full ambient :duration="backdrop.duration" @done="backdrop = undefined" />
+    </div>
 
     <!-- 2D 横版舞台：玩家顶到左边、怪物顶到右边，中间留出对峙的空当，双方脚落在同一条线上；
          铭牌绝对定位在模型下方，不参与高度。

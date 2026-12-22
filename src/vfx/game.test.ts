@@ -1,7 +1,7 @@
 import { hitTime, nativeAnchor } from './layout'
 import { beats } from './beats'
 import { expect, it } from 'vitest'
-import { activeAuras, readOptions } from './game'
+import { activeAuras, readOptions, cardBackdrop } from './game'
 import { cleanRule } from './rules'
 import { catalog } from './catalog'
 import { defaults } from './library'
@@ -72,4 +72,11 @@ it('敌方出击仅统计对玩家的伤害，药水开启新分组', () => {
   ])
   expect(list.map((b) => b.index)).toEqual([0, 0, 1, 0, 1])
   expect(list[3]?.firstTarget).toBe(1)
+})
+
+it('仅指定牌触发短背景，升级牌沿用原卡，普通打击不触发', () => {
+  expect(cardBackdrop('strike')).toBeUndefined()
+  expect(cardBackdrop('execute')).toBe('transitions/slash-wipe')
+  expect(cardBackdrop('frostWorld+')).toBe('weather/blizzard')
+  expect(cardBackdrop('plagueMist')).toBe('weather/fog')
 })

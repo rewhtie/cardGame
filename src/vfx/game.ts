@@ -1,3 +1,4 @@
+import { rawId } from '@/engine/enchant'
 import { computed, reactive, ref, watch } from 'vue'
 import base from '@/data/visuals.json'
 import { cleanRule, type Group, type Rule } from './rules'
@@ -126,3 +127,11 @@ export const monsterAttacks: Record<string, string> = {
   beetle: 'melee/thrust',
   goblin: 'melee/dagger-flurry',
 }
+
+const backdrops: Record<string, string> = {
+  execute: 'transitions/slash-wipe',
+  frostWorld: 'weather/blizzard',
+  plagueMist: 'weather/fog',
+  flash: 'weather/shooting-stars',
+}
+export const cardBackdrop = (id: string) => backdrops[rawId(id)]

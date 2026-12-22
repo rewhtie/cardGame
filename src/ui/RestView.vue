@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import PixelFx from './vfx/PixelFx.vue'
 import Emoji from '@/ui/Emoji.vue'
 import AnvilIcon from './AnvilIcon.vue'
 import FireIcon from './FireIcon.vue'
@@ -11,8 +10,6 @@ defineEmits<{ rest: []; forge: []; special: []; leave: [] }>()
 <template>
   <div class="scene">
     <div class="glow" />
-    <PixelFx fx="fire/campfire" loop :size="1.7" style="top: 81%" />
-    <PixelFx fx="critters/butterfly" loop ambient style="top: 23%; left: 18%" />
 
     <div class="flex gap-8 relative">
       <button class="option" :disabled="hp >= maxHp" @click="$emit('rest')">
