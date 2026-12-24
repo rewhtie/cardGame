@@ -203,11 +203,10 @@ export function useBattleFx(opts: {
     energyPotion: '#facc15',
   }
 
-  /** 投掷药水：药瓶从玩家身上划弧飞向目标（敌人；对自己用则落进费用区域），命中处炸开一团药液；飞行演完才兑现，随后的伤害 / 状态才落地 */
-  function throwPotion(potionId: string, enemyIndex?: number) {
+  /** 自用药瓶在角色上方短抛，投掷药飞向敌人；命中后再结算效果。 */
+  function throwPotion(potionId: string, to: HTMLElement | null) {
     const FLASK_FLIGHT_MS = 560 / options.speed
     const from = spriteOf('player')
-    const to = enemyIndex === undefined ? energyEl.value : spriteOf('enemy', enemyIndex)
     if (!from || !to) return
     const a = from.getBoundingClientRect()
     const b = to.getBoundingClientRect()
@@ -221,7 +220,7 @@ export function useBattleFx(opts: {
         y: p0.y,
         dx: p1.x - p0.x,
         dy: p1.y - p0.y,
-        arc: 200 + Math.abs(p1.x - p0.x) * 0.2,
+        arc: from === to ? 84 : 200 + Math.abs(p1.x - p0.x) * 0.2,
         dur: FLASK_FLIGHT_MS / 1000,
         icon: potionDefs[potionId]?.icon ?? '🧪',
       },
@@ -305,15 +304,19 @@ export function useBattleFx(opts: {
       : Promise.resolve(undefined)
   }
 
-  const hitReact = (el: HTMLElement | null, duration = 180) =>
-    animate(
-      el,
-      SHAKE.map((x, i) => ({
-        transform: `translateX(${x}px)`,
-        filter: i === 1 || i === 2 ? HIT_FLASH : 'none',
-      })),
-      { duration, easing: 'ease-out' },
-    )
+  function hitReact(el: HTMLElement | null, duration = 180, hold = 0) {
+    const frames: Keyframe[] = SHAKE.map((x, i) => ({
+      transform: `translateX(${x}px)`,
+      filter: i === 1 || i === 2 ? HIT_FLASH : 'none',
+    }))
+    // 保持命中帧，再继续回弹。停顿计入同一条可取消、随倍速播放的动画。
+    if (hold > 0) {
+      const contact = (duration - hold) / (SHAKE.length - 1)
+      frames[1]!.offset = contact / duration
+      frames.splice(2, 0, { ...frames[1], offset: (contact + hold) / duration })
+    }
+    return animate(el, frames, { duration, easing: hold ? 'linear' : 'ease-out' })
+  }
 
   const glow = (el: HTMLElement | null, color: string, duration = 210) =>
     animate(
@@ -368,9 +371,20 @@ export function useBattleFx(opts: {
     if (!hold && pose === action) recover()
   }
 
-  function screenHit(big: boolean) {
+  function impactScreen(amp: number, shade: number, duration: number) {
     if (reduced.value) return
-    const amp = big ? 12 : 6
+    if (shade)
+      void animate(
+        root.value?.querySelector<HTMLElement>('[data-fx="impact-shade"]') ?? null,
+        [
+          { opacity: 0 },
+          { opacity: shade, offset: 0.12 },
+          { opacity: shade, offset: 0.55 },
+          { opacity: 0 },
+        ],
+        { duration: duration + 150 },
+      )
+    if (!amp) return
     void animate(
       root.value,
       [
@@ -382,6 +396,10 @@ export function useBattleFx(opts: {
       ],
       { duration: 300 },
     )
+  }
+  function screenHit(big: boolean) {
+    if (reduced.value) return
+    impactScreen(big ? 12 : 6, 0, 300)
     void animate(vignette.value, [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 0 }], {
       duration: 520,
     })
@@ -421,6 +439,7 @@ export function useBattleFx(opts: {
     glow,
     lunge,
     recover,
+    impactScreen,
     screenHit,
     later,
     GLOW,

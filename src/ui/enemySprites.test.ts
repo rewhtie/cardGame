@@ -12,6 +12,10 @@ describe('敌人立绘朝向：一律面向左侧的玩家', () => {
       expect(enemySpriteFlipped(id), id).toBe(true)
   })
 
+  it.each(['glyph-wrong', 'slime-boss', 'summoner'])('%s 应镜像朝向左侧玩家', (id) => {
+    expect(enemySpriteFlipped(id)).toBe(true)
+  })
+
   it('同一形象的不同体型共用立绘，也就共用朝向', () => {
     expect(enemySpriteFlipped('ghost-wisp')).toBe(true)
     expect(enemySpriteFlipped('medium-spike-slime')).toBe(false)

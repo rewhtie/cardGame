@@ -472,7 +472,17 @@ export type GameEvent =
   | { type: 'cardPlayed'; cardId: string; handIndex: number }
   | { type: 'potionGained'; potionId: string }
   | { type: 'potionUsed'; potionId: string; enemyIndex?: number }
-  | { type: 'damageDealt'; target: Side; amount: number; blocked: number; enemyIndex?: number }
+  | {
+      type: 'damageDealt'
+      target: Side
+      amount: number
+      blocked: number
+      enemyIndex?: number
+      /** 命中瞬间的演出信息；amount 仍只记录真正扣掉的生命。 */
+      kill?: { oneShot: boolean; overkill: boolean }
+      exactBlock?: boolean
+      reflected?: boolean
+    }
   | { type: 'blockGained'; target: Side; amount: number; enemyIndex?: number }
   | { type: 'cardDrawn'; cardId: string }
   | { type: 'reshuffled' }

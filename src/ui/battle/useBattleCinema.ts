@@ -74,10 +74,10 @@ export function useBattleCinema(opts: {
   async function playDamage(e: Ev<'damageDealt'>, { prev, beat }: PlayCtx) {
     const cause = damageCause(e, prev)
     const el = spriteOf(e.target, e.enemyIndex)
-    const duration = pixels.damage(e, beat)
+    const { duration, hold } = pixels.damage(e, beat, prev)
     if (cause === 'poison') {
       if (e.amount > 0) float(el, `☠ -${e.amount}`, 'fx-poison')
-      return void (await glow(el, GLOW.poison))
+      return void (await glow(el, GLOW.poison, Math.max(210, duration)))
     }
     if (e.blocked > 0) float(el, `🛡 -${e.blocked}`, 'fx-blocked')
     if (e.amount <= 0) {
@@ -89,7 +89,7 @@ export function useBattleCinema(opts: {
     if (cause === 'attack' && beat.index && !quality.value && !reduced.value) slash(el)
     float(el, `-${e.amount}`, e.target === 'player' ? 'fx-hurt' : 'fx-damage')
     if (e.target === 'player') screenHit(e.amount >= 10)
-    await hitReact(el, duration)
+    await hitReact(el, duration, hold)
   }
 
   /** 每种事件的演出；没登记的事件不占队列时间。动画演完才兑现，队列据此保证"动作 -> 动画 -> 数值"逐个结算 */
@@ -126,9 +126,10 @@ export function useBattleCinema(opts: {
       return new Promise((resolve) => later(ARRAY_MS, () => resolve(undefined)))
     },
     potionUsed: async (e) => {
-      await throwPotion(e.potionId, e.enemyIndex)
+      const target = e.enemyIndex === undefined ? spriteOf('player') : spriteOf('enemy', e.enemyIndex)
+      await throwPotion(e.potionId, target)
       burst(
-        e.enemyIndex === undefined ? energyEl.value : spriteOf('enemy', e.enemyIndex),
+        target,
         e.potionId === 'firePotion'
           ? 'explosions/small-explosion'
           : e.potionId === 'poisonPotion'
@@ -169,9 +170,9 @@ export function useBattleCinema(opts: {
     blockGained: (e) => {
       // 玩家的防御只在徽章上演，不动整块左栏
       const isPlayer = e.target === 'player'
-      if (isPlayer && e.amount > 0) pixels.actor.react('guard', 210)
+      if (e.amount <= 0) return
+      pixels.block(e)
       const el = isPlayer ? blockEl.value : spriteOf(e.target, e.enemyIndex)
-      burst(spriteOf(e.target, e.enemyIndex), 'holy/divine-shield', 2.6)
       shieldUp(el, isPlayer ? 'fx-shield-sm' : undefined)
       float(el, `+${e.amount} 🛡`, 'fx-block')
       return glow(el, GLOW.block)

@@ -277,6 +277,7 @@ onBeforeUnmount(() => {
       @action="emit('action', $event)"
     />
 
+    <div data-fx="impact-shade" class="absolute inset-0 pointer-events-none bg-black opacity-0" aria-hidden="true" />
     <div v-if="backdrop" :key="backdrop.key" class="absolute inset-0 pointer-events-none opacity-35" aria-hidden="true">
       <PixelFx :fx="backdrop.id" full ambient :duration="backdrop.duration" @done="backdrop = undefined" />
     </div>

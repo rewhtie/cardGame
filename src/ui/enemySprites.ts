@@ -24,7 +24,7 @@ const PHASE_SUFFIX: Record<string, string> = { eggshell: 'hatched' }
 
 /**
  * 原画是朝右（背对玩家）的立绘：渲染时水平镜像，让所有怪物都面向左侧的玩家。
- * 只看原画本身朝哪边——正视 / 左右对称的（石柱、封印、史莱姆等）不用加。
+ * 只看原画本身朝哪边——正视 / 左右对称的（石柱、封印等）不用加。
  */
 const FLIPPED = new Set([
   'bull-head',
@@ -32,10 +32,13 @@ const FLIPPED = new Set([
   'eggshell-hatched',
   'elite-etch',
   'ghost',
+  'glyph-wrong',
   'golem-guard',
   'golem-mender',
   'golem-striker',
+  'slime-boss',
   'statue',
+  'summoner',
 ])
 
 export const FLIPPED_IDS: readonly string[] = [...FLIPPED]

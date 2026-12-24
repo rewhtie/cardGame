@@ -25,6 +25,74 @@ const battle = () =>
     playerMaxHp: 80,
   }).state
 
+it('自用药瓶、药液和像素特效都落在职业身上，投掷药仍落在敌人身上', async () => {
+  const { useBattleFx } = await import('./battle/useBattleFx')
+  const { usePixels } = await import('./battle/usePixels')
+  const { useBattleCinema } = await import('./battle/useBattleCinema')
+  const { clearFxHandler, setFxCards } = await import('@/composables/useFx')
+  const state = battle()
+  const node = (left: number) =>
+    ({
+      offsetWidth: 128,
+      getBoundingClientRect: () => ({ width: 128, height: 144, left, top: 100 }),
+      querySelector: () => null,
+    }) as unknown as HTMLElement
+  const enemy = node(800)
+  const root = {
+    offsetWidth: 1280,
+    getBoundingClientRect: () => ({ width: 1280, left: 0, top: 0 }),
+    querySelector: (selector: string) => (selector.includes('data-enemy-index="0"') ? enemy : null),
+  } as unknown as HTMLElement
+  const fx = useBattleFx({
+    cards: () => cards,
+    root: shallowRef(root),
+    playerEl: shallowRef(node(100)),
+    blockEl: shallowRef(null),
+    energyEl: shallowRef(node(300)),
+    vignette: shallowRef(null),
+  })
+  vi.useFakeTimers()
+  vi.stubGlobal('window', globalThis)
+  try {
+    await renderToString(
+      h({
+        async setup() {
+          const pixels = usePixels(
+            fx,
+            () => state,
+            () => character,
+            () => [],
+          )
+          const { playEvent } = useBattleCinema({ fx, pixels, cards: () => cards })
+          try {
+            for (const [potionId, enemyIndex, x] of [
+              ['healPotion', undefined, 164],
+              ['firePotion', 0, 864],
+            ] as const) {
+              const done = playEvent({ type: 'potionUsed', potionId, enemyIndex }, undefined, {
+                index: 0,
+                total: 0,
+              })
+              const flask = fx.floaters.value.at(-1)!
+              expect(flask).toMatchObject({ kind: 'flask', x: 164, dx: x - 164 })
+              await vi.advanceTimersByTimeAsync(560)
+              await done
+              expect(fx.floaters.value.at(-1)).toMatchObject({ kind: 'splash', x, y: 172 })
+              expect(pixels.bursts.value.at(-1)).toMatchObject({ x, y: 172 })
+            }
+          } finally {
+            clearFxHandler(playEvent)
+            setFxCards(null)
+          }
+          return () => h('div')
+        },
+      }),
+    )
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('顶栏展示当前职业而不是固定头盔，并标明生命和金币', async () => {
   const { default: Hud } = await import('./RunHud.vue')
   const html = await renderToString(

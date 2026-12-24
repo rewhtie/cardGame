@@ -1,3 +1,4 @@
+import { damageLevel, elementalFinish } from '@/vfx/impact'
 import { createHeroMotion, doctorAction, heroMask } from './heroMotion'
 import { characterSprite } from '../characterSprites'
 import type { Beat } from '@/vfx/beats'
@@ -71,7 +72,9 @@ export function usePixels(
     if (
       player &&
       actor.clip.value?.action === 'guard' &&
-      (visual === 'impacts/shield-block' || visual === 'holy/divine-shield')
+      (visual === 'impacts/shield-block' ||
+        visual === 'impacts/parry' ||
+        visual === 'holy/divine-shield')
     ) {
       if (hero() === 'plagueDoctor') {
         p.x += 32
@@ -121,7 +124,7 @@ export function usePixels(
         return
       }
       const el = spriteOf('enemy', i)
-      if (before.hp > 0 && e.hp <= 0) {
+      if (before.hp > 0 && e.hp <= 0 && !e.pendingExplosion && !e.fled) {
         const boss = bosses.has(id)
         burst(
           el,
@@ -159,12 +162,14 @@ export function usePixels(
           : (styles[hero()] ?? 'melee/sword-slash'))
     return { motion, visual, rare, hit: rule.hit, vialOnly: doctor === 'vial' && !rule.attack }
   }
-  function playCard(id: string, b: Beat) {
-    const scene = cardBackdrop(id)
+  function showScene(scene?: string) {
     if (scene && quality.value === 2) {
       const duration = scene === 'transitions/slash-wipe' ? 420 : 760
       backdrop.value = { key: ++seq, id: scene, duration: duration / options.speed }
     }
+  }
+  function playCard(id: string, b: Beat) {
+    if (rawId(id) !== 'execute') showScene(cardBackdrop(id))
     const el = spriteOf('player'),
       { motion, visual, rare, vialOnly } = cardProfile(id)
     if (b.total) actor.prepare(id, motion)
@@ -194,16 +199,32 @@ export function usePixels(
     )
     return e.intent.type === 'idle' ? fx.roar(el) : fx.glow(el, fx.GLOW.enemyAct)
   }
-  function damage(e: Extract<GameEvent, { type: 'damageDealt' }>, beat: Beat) {
+  function block(e: Extract<GameEvent, { type: 'blockGained' }>) {
+    if (e.amount <= 0) return
+    if (e.target === 'player') actor.react('guard', 210)
+    const el = spriteOf(e.target, e.enemyIndex)
+    const large = e.amount >= 100
+    if (e.amount >= 30) burst(el, 'holy/divine-shield', large ? 2.6 : 2.1, 390)
+    const size = large ? 3.5 : e.amount >= 30 ? 2.9 : e.amount >= 10 ? 2.6 : 1.8
+    burst(el, 'holy/divine-shield', size, large ? 760 : e.amount >= 30 ? 620 : 530)
+  }
+  function damage(e: Extract<GameEvent, { type: 'damageDealt' }>, beat: Beat, prev?: GameEvent) {
     const { index, total, source } = beat,
       el = spriteOf(e.target, e.enemyIndex)
     const last = index === total,
       final = last && index > 1
-    const duration = index && !last ? 100 : final ? 208 : 175
+    const level = damageLevel(e.amount, final)
+    const target = e.enemyIndex ?? 0
+    const kill = e.target === 'enemy' ? e.kill : undefined
+    const boss = !!kill && bosses.has(enemies()[target]?.def.id ?? '')
+    const finish = !!kill && beat.finisher
+    const base = index && !last ? 100 : final ? 208 : 175
+    const hold = quality.value ? Math.max(level.hold, kill?.oneShot ? 75 : 0, boss ? 155 : 0) : 0
+    const duration = (finish && quality.value ? 325 : base) + hold
     if (e.target === 'player' && (e.amount > 0 || e.blocked > 0))
       actor.react(e.amount > 0 ? 'hurt' : 'guard', duration)
     if (index && last) fx.recover()
-    let hit: Visual = final || e.amount >= 15 ? 'impacts/crit-hit' : 'impacts/hit-spark'
+    let hit: Visual = level.fx
     if (source?.type === 'cardPlayed') {
       const profile = cardProfile(source.cardId)
       if (index && e.target === 'enemy') actor.hit(source.cardId, profile.motion, duration, index)
@@ -221,10 +242,31 @@ export function usePixels(
         last ? 465 : 220,
         true,
       )
-    } else if (!source) hit = 'impacts/blunt-hit'
-    if (e.blocked > 0) hit = e.amount > 0 ? 'ice/ice-shatter' : 'impacts/shield-block'
-    burst(el, hit, final ? 3 : 2.3, last ? 380 : 175, e.target === 'player')
-    return duration
+    }
+    // 破盾与反伤有自己的前景，但不能吞掉高伤害本身的冲击。
+    if ((e.reflected || e.blocked > 0) && e.amount >= 25)
+      burst(el, hit, level.size, e.amount >= 300 ? 640 : 380, e.target === 'player')
+    if (e.reflected) hit = 'nature/thorns'
+    if (e.blocked > 0)
+      hit =
+        e.amount > 0 ? 'ice/ice-shatter' : e.exactBlock ? 'impacts/parry' : 'impacts/shield-block'
+    const size = e.blocked > 0 ? (final ? 3 : 2.3) : level.size
+    burst(el, hit, size, e.amount >= 300 ? 640 : last ? 380 : 175, e.target === 'player')
+    if (quality.value && el) {
+      if (kill) {
+        if (kill.oneShot || (source?.type === 'cardPlayed' && rawId(source.cardId) === 'execute'))
+          showScene(cardBackdrop('execute'))
+        if (kill.overkill && hit !== 'impacts/ground-slam')
+          burst(el, 'impacts/ground-slam', 2.8, 440)
+        const element = elementalFinish(beat, prev, target)
+        if (element && element !== hit) burst(el, element, 2.9, 560)
+        if (boss) burst(el, 'explosions/plasma-explosion', 3.4, 740)
+      }
+      const shake = Math.max(level.shake, boss ? 14 : kill?.overkill ? 5 : 0)
+      if (shake || finish || hold)
+        fx.impactScreen(e.target === 'enemy' ? shake : 0, finish ? 0.64 : hold ? 0.44 : 0, duration)
+    }
+    return { duration, hold }
   }
   function status(
     e: Extract<GameEvent, { type: 'statusApplied' | 'statusRemoved' | 'statusTriggered' }>,
@@ -251,6 +293,7 @@ export function usePixels(
     reset,
     playCard,
     enemyAction,
+    block,
     damage,
     status,
   }

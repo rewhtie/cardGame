@@ -27,6 +27,15 @@ export function drainPlayerMaxHp(s: BattleState, amount: number): number {
   return lost
 }
 
+// 此时已扣血，致死段的实际损失就是受击前的生命。待爆炸的敌人仍在场。
+function killInfo(s: BattleState, index: number, lost: number, incoming: number) {
+  const enemy = s.enemies[index]
+  if (!enemy || lost <= 0 || enemy.hp > 0 || enemy.def.delayedExplosion) return
+  return {
+    kill: { oneShot: lost === (enemy.maxHpOverride ?? enemy.def.maxHp), overkill: incoming > lost },
+  }
+}
+
 /** target 为 'enemy' 时用 enemyIndex 指定是哪一只 */
 export function applyDamage(
   s: BattleState,
@@ -55,7 +64,8 @@ export function applyDamage(
   t.block -= blocked
   // 讹诈：攻击者带着它时，穿过格挡的伤害不扣生命，改扣玩家的最大生命值上限
   const swindle = target === 'player' && (attacker?.swindle ?? 0) > 0
-  let hpLost = swindle ? 0 : Math.min(t.hp, capHpLoss(t.statuses, amount - blocked))
+  const incoming = swindle ? 0 : capHpLoss(t.statuses, amount - blocked)
+  let hpLost = Math.min(t.hp, incoming)
   if (target === 'enemy') hpLost = shellAbsorb(s, enemyIndex, hpLost, events)
   t.hp -= hpLost
   // 以牙还牙：敌方回合受到的每次攻击，按层数 × 100% 把伤害反弹给攻击者，不消耗层数
@@ -102,6 +112,9 @@ export function applyDamage(
       target,
       amount: hpLost,
       blocked,
+      ...(blocked > 0 && blocked === amount && t.block === 0 && { exactBlock: true }),
+      ...(opts.reflect === false && { reflected: true }),
+      ...(target === 'enemy' && killInfo(s, enemyIndex, hpLost, incoming)),
       ...(target === 'enemy' ? { enemyIndex } : {}),
     })
   }
@@ -279,6 +292,7 @@ export function loseHp(
     target: side,
     amount: lost,
     blocked: 0,
+    ...(side === 'enemy' && killInfo(s, enemyIndex, lost, amount)),
     ...(side === 'enemy' ? { enemyIndex } : {}),
   })
   if (side === 'enemy' && lost > 0 && t.hp <= 0) onEnemyDeath(s, enemyIndex, events)
