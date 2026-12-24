@@ -3,18 +3,31 @@ import Emoji from '@/ui/Emoji.vue'
 import { computed } from 'vue'
 import { characterSprite } from './characterSprites'
 
-/**
- * 职业模型：只画立绘 / 占位符，不含血条与 buff（那些挂在 BattleView 的铭牌上）。
- * 有 src/assets/characters/<id>.webp 就用立绘，没有就用「人形剪影 + 职业 emoji」占位。
- */
-const props = defineProps<{ id: string; name: string; icon: string }>()
-const sprite = computed(() => characterSprite(props.id))
+import HeroSprite from './battle/HeroSprite.vue'
+import { hasFrames, heroMask, type HeroClip } from './battle/heroMotion'
+const emit = defineEmits<{ finish: [key: number] }>()
+const props = defineProps<{
+  id: string
+  name: string
+  icon: string
+  clip?: HeroClip
+  still?: boolean
+}>()
+const sprite = computed(() => heroMask(props.id) ?? characterSprite(props.id))
 </script>
 
 <template>
   <div class="relative w-32 h-36 flex items-end justify-center">
+    <HeroSprite
+      v-if="hasFrames(id) && !still"
+      :id="id"
+      :name="name"
+      :clip="clip"
+      @finish="emit('finish', $event)"
+    />
     <img
-      v-if="sprite"
+      v-else-if="sprite"
+      :class="{ pixelated: hasFrames(id) }"
       :src="sprite"
       :alt="name"
       draggable="false"
@@ -29,6 +42,9 @@ const sprite = computed(() => characterSprite(props.id))
 </template>
 
 <style scoped>
+.pixelated {
+  image-rendering: pixelated;
+}
 .character-sprite {
   width: 100%;
   height: 100%;

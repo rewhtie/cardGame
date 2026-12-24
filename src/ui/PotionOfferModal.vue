@@ -11,7 +11,10 @@ const full = computed(() => props.held.length >= props.capacity)
 </script>
 
 <template>
-  <div class="absolute inset-0 z-[9] flex items-center justify-center bg-black/75 pt-16" @pointerdown.stop>
+  <div
+    class="absolute inset-0 z-[9] flex items-center justify-center bg-black/75 pt-16"
+    @pointerdown.stop
+  >
     <CardPanel
       class="!w-[34rem] !h-[26rem]"
       title="获得药水"
@@ -21,13 +24,13 @@ const full = computed(() => props.held.length >= props.capacity)
     >
       <div class="flex flex-col gap-3">
         <div v-for="(id, i) in offer" :key="`${id}-${i}`" class="row">
-          <span class="icon"><Emoji :e="defs[id]?.icon ?? '🧪'" /></span>
+          <span class="px-frame icon"><Emoji :e="defs[id]?.icon ?? '🧪'" /></span>
           <span class="flex-1">
             <span class="name">{{ defs[id]?.name ?? id }}</span>
             <span class="desc">{{ defs[id]?.text }}</span>
           </span>
-          <button class="act take" :disabled="full" @click="$emit('take', i)">拿走</button>
-          <button class="act" @click="$emit('skip', i)">放弃</button>
+          <button class="px-button primary" :disabled="full" @click="$emit('take', i)">拿走</button>
+          <button class="px-button" @click="$emit('skip', i)">放弃</button>
         </div>
       </div>
     </CardPanel>
@@ -38,52 +41,23 @@ const full = computed(() => props.held.length >= props.capacity)
 .row {
   display: flex;
   align-items: center;
-  gap: 0.8rem;
-  padding: 0.6rem 0.9rem;
-  color: #e2e8f0;
-  background: linear-gradient(90deg, rgba(51, 65, 85, 0.75), rgba(30, 41, 59, 0.75));
-  border: 1px solid #334155;
-  border-radius: 10px;
+  gap: 12px;
+  padding: 12px;
+  background: #302938;
+  border: 2px solid #564452;
 }
 .icon {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.8rem;
-  height: 2.8rem;
-  font-size: 1.6rem;
-  background: radial-gradient(circle at 50% 35%, #334155, #0f172a 85%);
-  border: 2px solid #38bdf8;
-  border-radius: 50%;
+  font-size: 26px;
 }
 .name {
+  color: var(--gold);
   display: block;
-  font-weight: 700;
-  color: #fef3c7;
+  font-weight: bold;
 }
 .desc {
-  display: block;
-  font-size: 0.8rem;
-  color: #94a3b8;
+  font-size: 15px;
 }
-.act {
-  padding: 0.25rem 0.8rem;
-  font-size: 0.85rem;
-  color: #e2e8f0;
-  cursor: pointer;
-  background: rgba(30, 41, 59, 0.9);
-  border: 1px solid #64748b;
-  border-radius: 8px;
-}
-.act:hover:not(:disabled) {
-  border-color: #f59e0b;
-}
-.act:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-.take {
-  border-color: #38bdf8;
+button {
+  padding: 8px 10px;
 }
 </style>

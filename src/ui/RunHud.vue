@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import PixelFx from './vfx/PixelFx.vue'
+import { characterById } from '@/data/characters'
+import { characterSprite } from './characterSprites'
+import PixelIcon from './pixel/PixelIcon.vue'
 import Emoji from '@/ui/Emoji.vue'
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { potions as potionDefs, relics as relicDefs } from '@/data/items'
@@ -11,6 +14,7 @@ import AimArrow from './AimArrow.vue'
 import HoverTip from './HoverTip.vue'
 
 const props = defineProps<{
+  character?: string
   hp: number
   maxHp: number
   gold: number
@@ -37,12 +41,16 @@ const emit = defineEmits<{
 
 /** 金币变化动画：数字弹一下，旁边飘出 +N / -N（key 自增以重播） */
 const relicPulse = ref<Record<string, number>>({})
-watch(() => props.relicState, (now, before) => {
-  if (!now || !before) return
-  for (const id of props.relics) {
-    if ((now[id] ?? 0) !== (before[id] ?? 0)) relicPulse.value[id] = (relicPulse.value[id] ?? 0) + 1
-  }
-})
+watch(
+  () => props.relicState,
+  (now, before) => {
+    if (!now || !before) return
+    for (const id of props.relics) {
+      if ((now[id] ?? 0) !== (before[id] ?? 0))
+        relicPulse.value[id] = (relicPulse.value[id] ?? 0) + 1
+    }
+  },
+)
 const goldFx = ref<{ key: number; delta: number } | null>(null)
 let goldKey = 0
 let goldTimer = 0
@@ -67,7 +75,8 @@ const menuUsable = (index: number) => {
   return !!props.canUse && !needsAim(index)
 }
 /** 投掷类药水在多个敌人时必须拖到目标身上，菜单无法指定目标 */
-const needsAim = (index: number) => ruleOf(index)?.target === 'enemy' && (props.livingEnemies ?? 0) > 1
+const needsAim = (index: number) =>
+  ruleOf(index)?.target === 'enemy' && (props.livingEnemies ?? 0) > 1
 const menuUseHint = (index: number) => {
   if (menuUsable(index)) return ''
   if (!props.inBattle) return '只能在战斗中使用'
@@ -127,7 +136,9 @@ function toStage(clientX: number, clientY: number) {
 function enemyUnder(clientX: number, clientY: number): number | null {
   const hit = document.elementFromPoint(clientX, clientY)?.closest('[data-enemy-index]')
   // 被保护的敌人不能被单体药水选中
-  return hit && !hit.hasAttribute('data-untargetable') ? Number(hit.getAttribute('data-enemy-index')) : null
+  return hit && !hit.hasAttribute('data-untargetable')
+    ? Number(hit.getAttribute('data-enemy-index'))
+    : null
 }
 
 function onPress(index: number, e: PointerEvent) {
@@ -156,7 +167,8 @@ function onMove(e: PointerEvent) {
   const p = toStage(e.clientX, e.clientY)
   d.x = p.x
   d.y = p.y
-  if (props.canUse && !d.active && Math.hypot(p.x - d.pressX, p.y - d.pressY) > DRAG_THRESHOLD) d.active = true
+  if (props.canUse && !d.active && Math.hypot(p.x - d.pressX, p.y - d.pressY) > DRAG_THRESHOLD)
+    d.active = true
   drag.value = { ...d }
   aimed.value = dragAimsEnemy() ? enemyUnder(e.clientX, e.clientY) : null
   emit('aim', aimed.value)
@@ -202,35 +214,17 @@ const hintOf = (id: string | undefined) => {
 
 <template>
   <div
-    class="absolute top-0 left-0 right-0 z-10 flex flex-col pointer-events-none text-slate-100 text-sm"
+    class="pixel run-hud absolute top-0 left-0 right-0 z-10 flex flex-col pointer-events-none text-sm"
   >
-    <!-- 底玻璃：状态栏背后压暗 + 虚化，别的界面（商店等）滚到这儿只会糊成一片，不会和遗物图标打架。
-         单独一层而不是给根节点加 backdrop-filter：根节点里有 fixed 定位的子元素，
-         一旦成为 fixed 的包含块，用药水的拖拽坐标就全偏了 -->
-    <div class="hud-glass" aria-hidden="true" />
-    <!-- 第一行：人物、生命、药水、金币 -->
-    <div class="hud flex items-center gap-4 min-w-0 px-4 py-2 pointer-events-auto">
-      <!-- 人物头像：头盔剪影 -->
-      <svg
-        class="w-9 h-9 flex-none"
-        viewBox="0 0 48 48"
-        fill="none"
-        stroke-linejoin="round"
-        stroke-linecap="round"
+    <div class="flex items-center gap-4 min-w-0 px-4 py-1.5 pointer-events-auto">
+      <img
+        class="portrait"
+        :src="characterSprite(characterById(character).id)"
+        :alt="characterById(character).name"
+      />
+      <span class="stat life" role="img" :aria-label="`生命 ${hp}/${maxHp}`"
+        ><PixelIcon name="heart" /> {{ hp }}/{{ maxHp }}</span
       >
-        <circle cx="24" cy="24" r="22" fill="#2d221c" stroke="#fcd34d" stroke-width="2" />
-        <path
-          d="M12 28c0-9 5-15 12-15s12 6 12 15v5a2 2 0 01-2 2H14a2 2 0 01-2-2z"
-          fill="#8a7562"
-          stroke="#18100c"
-          stroke-width="1.5"
-        />
-        <path d="M24 13v22" stroke="#18100c" stroke-width="1.5" />
-        <path d="M14 25h20v5H14z" fill="#18100c" />
-        <path d="M24 8c-1 3 0 4 0 5 1-1 2-3 0-5z" fill="#ef4444" stroke="#ef4444" />
-      </svg>
-
-      <span class="stat text-red-300"><Emoji e="❤" /> {{ hp }}/{{ maxHp }}</span>
 
       <!-- 药水栏：固定槽位，空槽显示虚线框 -->
       <span class="flex gap-1.5">
@@ -247,23 +241,24 @@ const hintOf = (id: string | undefined) => {
             :suppress="menu === i - 1"
           >
             <span
-              class="w-7 h-7 flex items-center justify-center rounded-full text-xl leading-none border-2 border-sky-300 bg-slate-900 touch-none"
+              class="flask touch-none"
               :class="[
                 canUse ? 'cursor-grab' : 'cursor-pointer',
                 drag?.active && drag.index === i - 1 ? 'opacity-40' : '',
               ]"
               @pointerdown="onPress(i - 1, $event)"
               @contextmenu.prevent="menu = menu === i - 1 ? null : i - 1"
-              ><Emoji :e="potionDefs[potions[i - 1]!]!.icon" /></span
-            >
+              ><Emoji :e="potionDefs[potions[i - 1]!]!.icon"
+            /></span>
           </HoverTip>
-          <span
-            v-else
-            class="w-7 h-7 rounded-full border-2 border-dashed border-slate-600 bg-slate-900/40"
-          />
+          <span v-else class="flask empty" />
 
           <template v-if="menu === i - 1 && potions[i - 1]">
-            <div class="fixed inset-0" @pointerdown="menu = null" @contextmenu.prevent="menu = null" />
+            <div
+              class="fixed inset-0"
+              @pointerdown="menu = null"
+              @contextmenu.prevent="menu = null"
+            />
             <div class="menu">
               <button
                 class="menu-btn"
@@ -279,9 +274,17 @@ const hintOf = (id: string | undefined) => {
         </span>
       </span>
 
-      <span class="stat text-amber-300 gold-stat">
-        <PixelFx v-if="goldFx" :key="goldFx.key" :fx="goldFx.delta > 0 ? 'ui/coin-collect' : 'pickups/collect-burst'" :size="0.85" :duration="580" />
-        <span :key="goldFx?.key ?? 0" :class="goldFx ? 'gold-pop' : ''"><Emoji e="💰" /> {{ gold }}</span>
+      <span class="stat gold-stat" role="img" :aria-label="`金币 ${gold}`">
+        <PixelFx
+          v-if="goldFx"
+          :key="goldFx.key"
+          :fx="goldFx.delta > 0 ? 'ui/coin-collect' : 'pickups/collect-burst'"
+          :size="0.85"
+          :duration="580"
+        />
+        <span :key="goldFx?.key ?? 0" :class="goldFx ? 'gold-pop' : ''"
+          ><PixelIcon name="coin" /> {{ gold }}</span
+        >
         <span
           v-if="goldFx"
           :key="`d${goldFx.key}`"
@@ -309,13 +312,12 @@ const hintOf = (id: string | undefined) => {
       </div>
     </div>
 
-    <!-- 分隔线：两端渐隐的金线，中间一枚菱形 -->
-    <div v-if="relics.length" class="divider" aria-hidden="true"><i /></div>
+    <div v-if="relics.length" class="divider" aria-hidden="true" />
 
     <!-- 第二行：遗物 -->
     <div
       v-if="relics.length"
-      class="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 py-2 pointer-events-auto"
+      class="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 py-1.5 pointer-events-auto"
     >
       <template v-for="(id, n) in relics" :key="`${id}-${n}`">
         <HoverTip
@@ -328,8 +330,17 @@ const hintOf = (id: string | undefined) => {
           tag="遗物"
           align="left"
         >
-          <span class="text-lg flex-none relic relative" :class="{ spent: relicSpent(id, relicState ?? {}) }">
-            <PixelFx v-if="relicPulse[id]" :key="relicPulse[id]" fx="pickups/collect-burst" :size="0.8" :duration="490" />
+          <span
+            class="text-lg flex-none relic relative"
+            :class="{ spent: relicSpent(id, relicState ?? {}) }"
+          >
+            <PixelFx
+              v-if="relicPulse[id]"
+              :key="relicPulse[id]"
+              fx="pickups/collect-burst"
+              :size="0.8"
+              :duration="490"
+            />
             <Emoji :e="relicDefs[id]!.icon" />
             <span v-if="relicCounter(id, relicState ?? {}) !== undefined" class="relic-count">{{
               relicCounter(id, relicState ?? {})
@@ -368,24 +379,65 @@ const hintOf = (id: string | undefined) => {
 </template>
 
 <style scoped>
-/* 状态栏底玻璃：深色渐变 + 背景虚化。
-   旧内核（部分微信 X5）没有 backdrop-filter，退化成下面这层不透明度仍能把内容挡住 */
-.hud-glass {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(180deg, rgba(15, 20, 40, 0.96), rgba(22, 27, 50, 0.9));
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+/* 拖药水用舞台坐标，顶栏本身不创建 fixed 包含块。 */
+.run-hud {
+  background: #191620;
+  border-bottom: 2px solid var(--bronze);
+  box-shadow: 0 3px var(--ink);
 }
-/* 顶栏本身不再自带底色，交给上面的底玻璃统一铺满两行（第一行 + 遗物行） */
-.hud {
-  background: transparent;
+.portrait,
+.flask,
+.relic {
+  background: var(--abyss);
+  border: 2px solid #6c5255;
+  box-shadow:
+    inset 0 3px var(--ink),
+    0 2px var(--ink);
 }
-/* 生命、金币：圆角胶囊 */
+.portrait {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  border-color: var(--bronze);
+}
+.flask {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  border-color: #639caf;
+}
+.empty {
+  border: 2px dashed #564956;
+  box-shadow: none;
+}
+.stat,
+.seed {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  font-weight: 700;
+  background: var(--abyss);
+  color: var(--gold);
+  border: 2px solid #503e4a;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.life {
+  color: #ffc8ac;
+}
+.life svg {
+  color: #ef6354;
+}
 .gold-stat {
   position: relative;
+}
+.gold-stat svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 4px;
 }
 .gold-pop {
   display: inline-block;
@@ -436,25 +488,9 @@ const hintOf = (id: string | undefined) => {
     transform: translate(10px, -50%);
   }
 }
-.stat {
-  padding: 0.15rem 0.7rem;
-  font-weight: 700;
-  background: rgba(24, 16, 12, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 999px;
-}
-/* 种子：胶囊，等宽字 */
 .seed {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.15rem 0.7rem;
-  font-size: 0.8rem;
-  color: #fcd34d;
+  font-size: 13px;
   cursor: pointer;
-  background: rgba(24, 16, 12, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 999px;
 }
 .seed b {
   font-family: ui-monospace, Consolas, monospace;
@@ -474,10 +510,9 @@ const hintOf = (id: string | undefined) => {
   min-width: 5rem;
   margin-top: 0.4rem;
   overflow: hidden;
-  background: #0f172a;
-  border: 1px solid #38bdf8;
-  border-radius: 8px;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
+  background: var(--slate);
+  border: 2px solid var(--bronze);
+  box-shadow: 4px 4px var(--ink);
 }
 .menu-btn {
   padding: 0.35rem 1rem;
@@ -493,45 +528,22 @@ const hintOf = (id: string | undefined) => {
   opacity: 0.4;
   cursor: not-allowed;
 }
-/* 分隔线：两端渐隐的金线 + 中间菱形 */
 .divider {
-  position: relative;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    #b45309 20%,
-    #fcd34d 50%,
-    #b45309 80%,
-    transparent
-  );
-  opacity: 0.8;
+  height: 2px;
+  background: #594453;
 }
-.divider i {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 7px;
-  height: 7px;
-  background: #fcd34d;
-  box-shadow: 0 0 6px rgba(252, 211, 77, 0.8);
-  transform: translate(-50%, -50%) rotate(45deg);
-}
-/* 遗物：圆角底座 */
 .relic-count {
   position: absolute;
-  right: -0.3rem;
-  bottom: -0.3rem;
-  min-width: 1rem;
-  padding: 0 0.2rem;
-  font-size: 0.65rem;
-  font-weight: 700;
-  line-height: 1rem;
+  bottom: -5px;
+  right: -5px;
+  background: var(--abyss);
+  color: var(--gold);
+  font-size: 11px;
+  line-height: 14px;
+  min-width: 16px;
   text-align: center;
-  color: #fff;
-  background: #0f172a;
-  border: 1px solid #475569;
-  border-radius: 999px;
+  border: 1px solid var(--bronze);
+  font-weight: bold;
 }
 .relic.spent {
   filter: grayscale(1);
@@ -543,8 +555,6 @@ const hintOf = (id: string | undefined) => {
   justify-content: center;
   width: 1.9rem;
   height: 1.9rem;
-  background: radial-gradient(circle at 50% 35%, #4a3b30, #18100c 85%);
-  border: 1px solid rgba(252, 211, 77, 0.45);
-  border-radius: 8px;
+  border-color: var(--bronze);
 }
 </style>

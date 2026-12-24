@@ -7,6 +7,7 @@ import { useSettings } from '@/composables/useSettings'
 import CharacterSelectView from '@/ui/CharacterSelectView.vue'
 import CodexView from '@/ui/CodexView.vue'
 import RunView from '@/ui/RunView.vue'
+import PixelIcon from '@/ui/pixel/PixelIcon.vue'
 import SettingsPanel from '@/ui/SettingsPanel.vue'
 import StageFrame from '@/ui/StageFrame.vue'
 import StartView from '@/ui/StartView.vue'
@@ -67,6 +68,7 @@ watch(
     <RunView v-if="run" :run="run" @send="send" @retry="retry" @menu="quit" />
     <StartView
       v-else
+      :inert="showSelect || showSettings || showCodex"
       :save="savedGame"
       @start="showSelect = true"
       @continue="continueGame()"
@@ -82,6 +84,7 @@ watch(
     <!-- 开发模式入口：竖排在左侧居中，数量增减不会互相挤出屏幕 -->
     <div
       v-if="!run && (DevTestView || (isDev && CardEditorView) || SfxEditorView || EnemyEditorView || StatusEditorView)"
+      :inert="showSettings || showCodex"
       class="absolute left-0 top-1/2 z-10 -translate-y-1/2 flex flex-col gap-2"
     >
       <button
@@ -131,11 +134,12 @@ watch(
     <component :is="EnemyEditorView" v-if="EnemyEditorView && showEnemyEditor" @close="showEnemyEditor = false" />
     <component :is="StatusEditorView" v-if="StatusEditorView && showStatusEditor" @close="showStatusEditor = false" />
     <button
-      class="absolute top-3 right-3 z-10 w-10 h-10 p-0 border-0 bg-transparent text-3xl leading-10 text-slate-300 hover:text-amber-400 transition-colors cursor-pointer"
-      title="设置"
+      v-if="run || showSelect"
+      class="pixel px-button !absolute top-1.5 right-3 z-10 w-10 h-10 !p-0 grid place-items-center"
+      title="设置" aria-label="设置"
       @click="showSettings = true"
     >
-      ⚙
+      <PixelIcon name="gear" />
     </button>
     <SettingsPanel v-if="showSettings" @close="showSettings = false" @cards="showSettings = false; showEditor = true" />
   </StageFrame>

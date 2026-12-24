@@ -1,5 +1,5 @@
 import { options, reduced } from '@/vfx/game'
-import type { Motion } from '@/vfx/rules'
+import { motionDuration, type Motion } from '@/vfx/rules'
 import { ref } from 'vue'
 import type { Ref } from 'vue'
 import { playSwordArraySfx } from '@/composables/useSfx'
@@ -353,7 +353,7 @@ export function useBattleFx(opts: {
         { transform: `translate(${dx}px,-6px) scale(1.09)` },
       ],
       {
-        duration: motion === 'heavy' ? 204 : motion === 'shot' ? 192 : 134,
+        duration: motionDuration(motion),
         easing: 'ease-in-out',
         fill: 'forwards',
       },

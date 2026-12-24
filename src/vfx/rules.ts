@@ -8,6 +8,9 @@ export const slots = {
 export const motions = { dash: '突进', heavy: '重击', cast: '施法', shot: '投射', still: '原地' }
 export type Group = keyof typeof slots
 export type Motion = keyof typeof motions
+export function motionDuration(motion: Motion) {
+  return motion === 'heavy' ? 204 : motion === 'shot' ? 192 : 134
+}
 export interface Cue {
   id: string
   settings: Settings

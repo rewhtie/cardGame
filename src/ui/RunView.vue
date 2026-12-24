@@ -293,7 +293,9 @@ watch(fxBatch, (b) => {
       v-else
       :victory="run.screen === 'victory'"
       :seed="run.seed"
-      :stigma="stigmaText"
+      :character="run.character"
+      :deck-count="run.content.deck.length"
+      :relic-count="run.relics.length"
       :progress="progress"
       @retry="emit('retry')"
       @menu="emit('menu')"
@@ -301,6 +303,7 @@ watch(fxBatch, (b) => {
 
     <RunHud
       v-if="showHud"
+      :character="run.character"
       :hp="hudHp"
       :max-hp="hudMaxHp"
       :gold="run.screen === 'battle' && run.battle ? run.battle.gold : run.gold"
@@ -390,11 +393,11 @@ watch(fxBatch, (b) => {
       @wheel.stop
     >
       <div
-        class="relative w-full h-full max-w-[1280px] max-h-[720px] overflow-hidden rounded-xl border-2 border-amber-700/70 shadow-[0_0_60px_rgba(0,0,0,0.9)]"
+        class="pixel px-panel relative w-full h-full overflow-hidden !p-0"
       >
         <MapView :run="run" readonly />
         <button
-          class="absolute top-2 right-2 z-20 flex items-center justify-center w-8 h-8 p-0 rounded-full cursor-pointer text-amber-100 bg-slate-900/85 border border-amber-500/60 hover:text-slate-900 hover:bg-amber-400 hover:rotate-90 transition"
+          class="px-button danger !absolute top-2 right-2 z-20 flex items-center justify-center w-10 h-10 !p-0"
           title="关闭"
           aria-label="关闭"
           @click="showMap = false"

@@ -48,9 +48,7 @@ function toggle(index: number) {
 </script>
 
 <template>
-  <div
-    class="absolute inset-0 z-[55] flex items-center justify-center p-8 theme-bg text-slate-100"
-  >
+  <div class="absolute inset-0 z-[55] flex items-center justify-center p-8 pixel px-room">
     <CardPanel :hint="`${hint}（已选 ${selected.length}/${need}）`">
       <template #title><Emoji v-if="icon" :e="icon" /> {{ title }}</template>
       <div class="flex flex-wrap justify-center gap-4">
@@ -64,11 +62,9 @@ function toggle(index: number) {
         />
       </div>
       <template #footer>
-        <button v-if="cancellable" class="px-4 py-2 rounded bg-slate-700 text-slate-100 font-bold hover:bg-slate-600" @click="emit('cancel')">
-          返回
-        </button>
+        <button v-if="cancellable" class="px-button" @click="emit('cancel')">返回</button>
         <button
-          class="btn-primary disabled:opacity-40"
+          class="px-button primary"
           :disabled="selected.length !== need"
           @click="emit('confirm', selected)"
         >

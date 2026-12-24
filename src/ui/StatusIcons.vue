@@ -3,7 +3,19 @@ import Emoji from '@/ui/Emoji.vue'
 import { computed, nextTick, ref } from 'vue'
 import { STATUSES, statusTip } from '@/engine/statuses'
 
-const props = defineProps<{ statuses: Record<string, number>; vertical?: boolean }>()
+export interface MechanismTip {
+  icon: string
+  name: string
+  text: string
+  note: string
+  count?: number
+}
+
+const props = defineProps<{
+  statuses: Record<string, number>
+  vertical?: boolean
+  mechanism?: MechanismTip
+}>()
 
 /**
  * 临时层数记账：temp:xxx（玩家，回合结束失去，层数为正）、restore:xxx（敌人被临时削减，回合结束恢复）、
@@ -11,11 +23,15 @@ const props = defineProps<{ statuses: Record<string, number>; vertical?: boolean
  * 返回该状态临时部分的带符号数值：temp 为 +n，restore 为 -n。
  */
 const tempOf = (id: string) =>
-  (props.statuses['temp:' + id] ?? 0) + (props.statuses['hold:' + id] ?? 0) - (props.statuses['restore:' + id] ?? 0)
+  (props.statuses['temp:' + id] ?? 0) +
+  (props.statuses['hold:' + id] ?? 0) -
+  (props.statuses['restore:' + id] ?? 0)
 const tempText = (signed: number, id: string) =>
   props.statuses['hold:' + id]
     ? `下次行动前失去这 ${signed} 层`
-    : signed > 0 ? `回合结束时失去这 ${signed} 层` : `敌人回合结束时恢复这 ${-signed} 点`
+    : signed > 0
+      ? `回合结束时失去这 ${signed} 层`
+      : `敌人回合结束时恢复这 ${-signed} 点`
 
 /** 按注册表顺序显示，层数为 0 的不显示；整层都是临时的，直接在悬浮说明里写清空时点 */
 const items = computed(() =>
@@ -48,7 +64,7 @@ const GAP_PX = 6
 const MIN_ROWS = 5
 const MAX_COLS = 3
 const columnStyle = computed(() => {
-  const count = items.value.length + (temps.value.length ? 1 : 0)
+  const count = items.value.length + (temps.value.length ? 1 : 0) + (props.mechanism ? 1 : 0)
   const rows = Math.max(MIN_ROWS, Math.ceil(count / MAX_COLS))
   return { maxHeight: `${rows * ICON + (rows - 1) * GAP_PX}px` }
 })
@@ -71,7 +87,7 @@ const tip = ref<{
   side: Side
   kind: 'buff' | 'debuff'
   /** status：items 下标；temp：临时层数汇总 */
-  mode: 'status' | 'temp'
+  mode: 'status' | 'temp' | 'mechanism'
   index: number
   ready: boolean
 } | null>(null)
@@ -79,15 +95,25 @@ const tip = ref<{
 /** 四个方向各自的位置：下 / 上水平居中，左 / 右垂直居中 */
 function place(side: Side, r: DOMRect, w: number, h: number) {
   return {
-    left: side === 'right' ? r.right + GAP : side === 'left' ? r.left - GAP - w : r.left + r.width / 2 - w / 2,
-    top: side === 'bottom' ? r.bottom + GAP : side === 'top' ? r.top - GAP - h : r.top + r.height / 2 - h / 2,
+    left:
+      side === 'right'
+        ? r.right + GAP
+        : side === 'left'
+          ? r.left - GAP - w
+          : r.left + r.width / 2 - w / 2,
+    top:
+      side === 'bottom'
+        ? r.bottom + GAP
+        : side === 'top'
+          ? r.top - GAP - h
+          : r.top + r.height / 2 - h / 2,
   }
 }
 
-function showTip(e: MouseEvent, mode: 'status' | 'temp', index: number) {
+function showTip(e: Event, mode: 'status' | 'temp' | 'mechanism', index: number) {
   const host = e.currentTarget as HTMLElement
   const kind: 'buff' | 'debuff' =
-    mode === 'temp' ? 'buff' : items.value[index]?.def.kind === 'buff' ? 'buff' : 'debuff'
+    mode !== 'status' ? 'buff' : items.value[index]?.def.kind === 'buff' ? 'buff' : 'debuff'
   tip.value = { x: 0, y: 0, side: 'right', kind, mode, index, ready: false }
   void nextTick(() => {
     const t = tipEl.value
@@ -131,44 +157,60 @@ const tipItem = computed(() =>
 
 <template>
   <div
-    v-if="items.length || temps.length"
+    v-if="mechanism || items.length || temps.length"
     class="flex gap-1.5"
     :class="vertical ? 'flex-col flex-wrap items-start content-start' : 'flex-wrap justify-center'"
     :style="vertical ? columnStyle : undefined"
   >
     <!-- 图标只负责触发：说明框传送到 body，见下方 Teleport -->
     <div
+      v-if="mechanism"
+      role="img"
+      tabindex="0"
+      :aria-label="`${mechanism.name}：${mechanism.text} ${mechanism.note}`"
+      class="tip-host group relative w-8 h-8 flex items-center justify-center border-2 text-base cursor-help hover:z-30 is-buff"
+      @focus="showTip($event, 'mechanism', 0)"
+      @blur="hideTip"
+      @mouseenter="(e: MouseEvent) => showTip(e, 'mechanism', 0)"
+      @mouseleave="hideTip"
+    >
+      <Emoji :e="mechanism.icon" />
+      <span v-if="mechanism.count !== undefined" class="stack">{{ mechanism.count }}</span>
+    </div>
+    <div
       v-for="(item, i) in items"
       :key="item.def.id"
-      class="tip-host group relative w-8 h-8 flex items-center justify-center rounded-md border-2 text-base cursor-help hover:z-30"
+      role="img"
+      tabindex="0"
+      :aria-label="`${item.def.name} ${item.stacks} 层`"
+      class="tip-host group relative w-8 h-8 flex items-center justify-center border-2 text-base cursor-help hover:z-30"
       :class="item.def.kind === 'buff' ? 'is-buff' : 'is-debuff'"
+      @focus="showTip($event, 'status', i)"
+      @blur="hideTip"
       @mouseenter="(e: MouseEvent) => showTip(e, 'status', i)"
       @mouseleave="hideTip"
     >
       <Emoji :e="item.def.icon" />
       <!-- 数值型：显示层数本身；能力型：只有叠到 2 层以上才显示小号 ×N -->
-      <span
-        v-if="item.def.display !== 'count'"
-        class="absolute -right-1.5 -bottom-1.5 min-w-4 px-1 rounded-full bg-slate-950 border border-slate-600 text-[10px] leading-4 text-center text-white font-bold"
-      >
+      <span v-if="item.def.display !== 'count'" class="stack">
         {{ item.stacks }}
       </span>
-      <span
-        v-else-if="item.stacks > 1"
-        class="absolute -right-1 -bottom-1 px-0.5 rounded bg-slate-950/90 text-[9px] leading-3 text-amber-200 font-bold"
-      >
-        ×{{ item.stacks }}
-      </span>
+      <span v-else-if="item.stacks > 1" class="stack"> ×{{ item.stacks }} </span>
     </div>
     <!-- 通用「临时层数」图标：只有同一状态永久、临时层数并存时才出现 -->
     <div
       v-if="temps.length"
-      class="tip-host group relative w-8 h-8 flex items-center justify-center rounded-md border-2 text-base cursor-help hover:z-30 is-buff"
+      role="img"
+      tabindex="0"
+      :aria-label="`临时层数 ${total}`"
+      class="tip-host group relative w-8 h-8 flex items-center justify-center border-2 text-base cursor-help hover:z-30 is-buff"
+      @focus="showTip($event, 'temp', 0)"
+      @blur="hideTip"
       @mouseenter="(e: MouseEvent) => showTip(e, 'temp', 0)"
       @mouseleave="hideTip"
     >
       <Emoji e="⏳" />
-      <span class="absolute -right-1.5 -bottom-1.5 min-w-4 px-1 rounded-full bg-slate-950 border border-slate-600 text-[10px] leading-4 text-center text-white font-bold">{{ total }}</span>
+      <span class="stack">{{ total }}</span>
     </div>
   </div>
 
@@ -177,12 +219,20 @@ const tipItem = computed(() =>
     <div
       v-if="tip"
       ref="tipEl"
-      class="tip"
+      class="tip px-help"
       :class="[tip.kind === 'buff' ? 'tip-buff' : 'tip-debuff', { on: tip.ready }]"
       :data-side="tip.side"
       :style="{ left: tip.x + 'px', top: tip.y + 'px' }"
     >
-      <template v-if="tipItem">
+      <template v-if="tip.mode === 'mechanism' && mechanism">
+        <div class="tip-title">
+          <Emoji :e="mechanism.icon" /> {{ mechanism.name }}
+          <span class="tip-kind">机制</span>
+        </div>
+        <div class="tip-text">{{ mechanism.text }}</div>
+        <div class="tip-duration">{{ mechanism.note }}</div>
+      </template>
+      <template v-else-if="tipItem">
         <div class="tip-title">
           <span class="text-base"><Emoji :e="tipItem.def.icon" /></span>
           <span>{{ tipItem.def.name }}</span>
@@ -198,14 +248,16 @@ const tipItem = computed(() =>
         </div>
         <div class="tip-duration">{{ tipItem.tempNote ?? tipItem.tip.duration }}</div>
       </template>
-      <template v-else>
+      <template v-else-if="tip.mode === 'temp'">
         <div class="tip-title">
           <span class="text-base"><Emoji e="⏳" /></span>
           <span>临时层数</span>
           <span class="tip-kind">增益</span>
         </div>
         <div v-for="t in temps" :key="t.key" class="tip-text">
-          <Emoji :e="t.icon" /> {{ t.name }}：永久 {{ t.perm }}，临时 {{ t.temp }}（{{ tempText(t.temp, t.key) }}）
+          <Emoji :e="t.icon" /> {{ t.name }}：永久 {{ t.perm }}，临时 {{ t.temp }}（{{
+            tempText(t.temp, t.key)
+          }}）
         </div>
         <div class="tip-duration">永久和临时层数同时存在的状态</div>
       </template>
@@ -215,15 +267,31 @@ const tipItem = computed(() =>
 
 <style scoped>
 .tip-host {
-  background: radial-gradient(circle at 50% 35%, #4a3b30, #18100c 85%);
+  border-color: var(--edge);
+  background: #1c1924;
+  box-shadow:
+    inset 0 3px #ffffff17,
+    0 2px #090810;
 }
 .is-buff {
-  border-color: #34d399;
-  box-shadow: 0 0 6px rgba(52, 211, 153, 0.35);
+  --edge: #68cfac;
 }
 .is-debuff {
-  border-color: #f87171;
-  box-shadow: 0 0 6px rgba(248, 113, 113, 0.35);
+  --edge: #f47c65;
+}
+.stack {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  padding: 0 2px;
+  min-width: 15px;
+  background: #100f18;
+  border: 1px solid var(--edge);
+  color: white;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+  line-height: 14px;
 }
 
 /* 传送到 body 的说明框：fixed + 最大 z-index，任何面板 / 手牌都盖不住；
@@ -238,12 +306,6 @@ const tipItem = computed(() =>
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.08s;
-  background: linear-gradient(180deg, #1e2540, #12162a);
-  border: 1px solid var(--tip-color);
-  border-radius: 8px;
-  box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.6),
-    0 8px 20px rgba(0, 0, 0, 0.6);
 }
 .tip.on {
   opacity: 1;
@@ -256,7 +318,7 @@ const tipItem = computed(() =>
   left: 50%;
   width: 8px;
   height: 8px;
-  background: #1e2540;
+  background: #100f18;
   border-top: 1px solid var(--tip-color);
   border-left: 1px solid var(--tip-color);
   transform: translateX(-50%) rotate(45deg);
@@ -309,7 +371,6 @@ const tipItem = computed(() =>
   letter-spacing: 0.1em;
   color: #18100c;
   background: var(--tip-color);
-  border-radius: 999px;
 }
 .tip-text {
   margin-top: 0.35rem;

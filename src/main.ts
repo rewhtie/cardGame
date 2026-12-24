@@ -1,4 +1,5 @@
 import 'virtual:uno.css'
+import './ui/pixel/pixel.css'
 import { createApp } from 'vue'
 import App from './App.vue'
 

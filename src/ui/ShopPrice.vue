@@ -7,7 +7,10 @@ defineProps<{ item: ShopItem; gold: number }>()
 
 <template>
   <span class="price" :class="{ poor: !item.sold && gold < item.price }">
-    <span class="now"><template v-if="item.sold">已售出</template><template v-else><Emoji e="💰" /> {{ item.price }}</template></span>
+    <span class="now"
+      ><template v-if="item.sold">已售出</template
+      ><template v-else><Emoji e="💰" /> {{ item.price }}</template></span
+    >
     <!-- 折扣行放在现价下方并始终占位，让现价紧贴商品：打折与否都不改变整体高度 -->
     <span class="meta">
       <template v-if="!item.sold && item.discount">
@@ -27,12 +30,11 @@ defineProps<{ item: ShopItem; gold: number }>()
   min-width: 5rem;
   font-size: 0.95rem;
   font-weight: 700;
-  color: #fcd34d;
+  color: var(--gold);
   white-space: nowrap;
 }
 .price.poor {
-  color: #94a3b8;
-  filter: grayscale(1);
+  color: #efa593;
 }
 .meta {
   display: flex;
@@ -54,7 +56,6 @@ defineProps<{ item: ShopItem; gold: number }>()
   font-size: 0.7rem;
   line-height: 1.1rem;
   color: #18100c;
-  background: #4ade80;
-  border-radius: 4px;
+  background: var(--gold);
 }
 </style>

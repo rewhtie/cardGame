@@ -7,7 +7,9 @@ import { calcAttack, statusById } from '@/engine/statuses'
 import type { CardDef, EnemyState, Intent } from '@/engine/types'
 import { computed, ref, watch } from 'vue'
 import HoverTip from './HoverTip.vue'
-import StatusIcons from './StatusIcons.vue'
+import FighterVitals from './battle/FighterVitals.vue'
+import PixelIcon from './pixel/PixelIcon.vue'
+import StatusIcons, { type MechanismTip } from './StatusIcons.vue'
 import { enemySprite, enemySpriteFlipped, enemySpriteScale } from './enemySprites'
 
 const props = defineProps<{
@@ -80,6 +82,39 @@ const strikeDmg = (base: number) =>
     { block: props.playerBlock ?? 0, statuses: props.playerStatuses },
   ).damage
 
+const mechanism = computed<MechanismTip | undefined>(() => {
+  const { def, pendingExplosion, revivesUsed, hp } = props.enemy
+  if (pendingExplosion) {
+    const damage = calcAttack(pendingExplosion.damage, undefined, props.playerStatuses)
+    return {
+      icon: '💥', name: '待爆炸',
+      text: `下个敌方回合开始时爆炸，对你造成 ${damage} 点伤害，然后死亡。眩晕无法阻止爆炸。`,
+      note: '爆炸前无法选中，不受任何效果影响，也不能被复活。',
+    }
+  }
+  if (hp <= 0) return undefined
+  if (def.deathHealFamily) return {
+    icon: '💚', name: '临终治疗',
+    text: '绿色合死亡时，其他所有活着的「合」立即回满生命。',
+    note: '不会复活已死亡的合，也不会治疗待爆炸的黑色合。',
+  }
+  if (def.delayedExplosion) return {
+    icon: '💣', name: '延迟自爆',
+    text: '黑色合行动时耗尽剩余生命。下个敌方回合开始时爆炸，基础伤害等于耗尽的生命值。',
+    note: '行动前先打伤它就能降低伤害。提前击杀仍会爆炸，但基础伤害为 0。',
+  }
+  if (def.revival) {
+    const count = Math.max(0, def.revival.limit - (revivesUsed ?? 0))
+    const percent = Math.round(def.revival.hpRatio * 100)
+    return {
+      icon: '💜', name: '复活同族', count,
+      text: `紫色合行动时，优先复活最早死亡的绿色合或黑色合，使其恢复至最大生命的 ${percent}%。原本的行动顺延。`,
+      note: `剩余 ${count}/${def.revival.limit} 次。不能复活紫色合。黑色合必须先完成爆炸。`,
+    }
+  }
+  return undefined
+})
+
 /** 意图悬浮说明：一句话讲清下一步要干什么 */
 const mainIntentTip = computed(() => {
   const i = props.intent
@@ -103,11 +138,11 @@ const mainIntentTip = computed(() => {
     case 'heal':
       return { name: '恢复', text: `${i.target === 'allAllies' ? '自身与存活队友各' : i.target === 'selfAndAlly' ? '自身与相邻队友各' : '自身'}恢复 ${i.amount} 点生命`, color: '#86efac' }
     case 'sacrificeExplosion':
-      return { name: '支付生命', text: `支付全部 ${props.enemy.hp} 生命，进入不可选择的待爆炸状态；下一回合优先爆炸，基础伤害等于支付量，不受自身力量影响`, color: '#fbbf24' }
+      return { name: '准备自爆', text: `本次行动将耗尽剩余生命（当前 ${props.enemy.hp} 点），下个敌方回合开始时爆炸。现在攻击它可以降低爆炸伤害。`, color: '#fbbf24' }
     case 'explode':
-      return { name: '延迟爆炸', text: `造成 ${calcAttack(i.damage, undefined, props.playerStatuses)} 点伤害，然后真正死亡；无视眩晕，待爆炸期间不能受到任何作用`, color: '#fbbf24' }
+      return { name: '待爆炸', text: `下个敌方回合开始时对你造成 ${calcAttack(i.damage, undefined, props.playerStatuses)} 点伤害，然后死亡。眩晕无法阻止爆炸。`, color: '#fbbf24' }
     case 'revive':
-      return { name: '复活同族', text: `复活最早死亡的非复活者同族，恢复 ${Math.round((props.enemy.def.revival?.hpRatio ?? 0.5) * 100)}% 生命；剩余 ${Math.max(0, (props.enemy.def.revival?.limit ?? 0) - (props.enemy.revivesUsed ?? 0))} 次。待爆炸单位不算尸体，复活不会推进普通意图`, color: '#c084fc' }
+      return { name: '复活同族', text: mechanism.value?.text ?? '复活一名已死亡的同族。', color: '#c084fc' }
     case 'shareLife':
       return { name: '生命共享', text: '与生命差最大的存活队友均分当前生命，双方各获得等同于转移生命量的格挡；不视为治疗或伤害，无存活队友时不生效', color: '#7dd3fc' }
     case 'addCards':
@@ -192,12 +227,12 @@ const intentTip = computed(() => {
     class="relative flex flex-col items-center gap-2 px-2 pt-2 transition-all duration-500"
     :class="enemy.hp <= 0 && !enemy.pendingExplosion ? 'opacity-30 grayscale pointer-events-none delay-[700ms]' : ''"
   >
-    <div v-if="splitting && enemy.hp > 0" class="text-lg font-bold text-purple-300">
+    <div v-if="splitting && enemy.hp > 0" class="intent text-lg font-bold text-purple-300">
       <HoverTip icon="❓" name="？？？" text="意图被打断：本回合将分裂成两只" color="#c4b5fd"
         ><Emoji e="❓" /> ？？？</HoverTip
       >
     </div>
-    <div v-else-if="stunned && enemy.hp > 0" class="text-lg font-bold text-yellow-300">
+    <div v-else-if="stunned && enemy.hp > 0" class="intent text-lg font-bold text-yellow-300">
       <HoverTip
         icon="💫"
         name="晕眩"
@@ -208,7 +243,7 @@ const intentTip = computed(() => {
     </div>
     <div
       v-else-if="intent && (enemy.hp > 0 || enemy.pendingExplosion)"
-      class="text-lg font-bold"
+      class="intent text-lg font-bold"
       :class="{
         'text-red-400': intent.type === 'attack',
         'text-sky-300': intent.type === 'defend',
@@ -231,19 +266,19 @@ const intentTip = computed(() => {
         :color="intentTip.color"
       >
         <template v-if="intent.type === 'attack'">
-          <Emoji e="⚔" /> {{ dmg
+          <PixelIcon name="sword" /> {{ dmg
           }}<template v-if="(intent.hits ?? 1) > 1">×{{ intent.hits }}</template>
           <span v-if="intent.addCards" class="ml-1"
             ><Emoji e="🟢" />{{ intent.addCards.count }}</span
           >
         </template>
-        <template v-else-if="intent.type === 'defend'"><Emoji e="🛡" /> {{ intent.block }}</template>
+        <template v-else-if="intent.type === 'defend'"><PixelIcon name="shield" /> {{ intent.block }}</template>
         <template v-else-if="intent.type === 'addCards'"
           >{{ cardName(intent.cardId) }} ×{{ intent.count }}</template
         >
         <template v-else-if="intent.type === 'heal'"><Emoji e="💚" /> {{ intent.amount }}</template>
         <template v-else-if="intent.type === 'shareLife'"><Emoji e="⚖️" /> 生命共享</template>
-        <template v-else-if="intent.type === 'sacrificeExplosion'"><Emoji e="💣" /> 支付 {{ enemy.hp }}</template>
+        <template v-else-if="intent.type === 'sacrificeExplosion'"><Emoji e="💣" /> 准备自爆</template>
         <template v-else-if="intent.type === 'explode'"><Emoji e="💥" /> {{ calcAttack(intent.damage, undefined, playerStatuses) }}</template>
         <template v-else-if="intent.type === 'revive'"><Emoji e="💜" /> 复活</template>
         <template v-else-if="intent.type === 'idle'"><Emoji e="💤" /> 蓄力</template>
@@ -299,45 +334,12 @@ const intentTip = computed(() => {
          层级压在所有模型下面（模型 z-10）：怪物叠放时血条会被邻居的立绘盖住，
          悬浮的那一列整列抬起（BattleView 的 .enemy-slot），铭牌再露出来 -->
     <div class="fighter-plate" :style="{ width: 'var(--plate-w, 12rem)' }">
-      <div class="flex items-center justify-between gap-2 text-sm min-w-0">
-        <span class="font-bold truncate">{{ enemy.def.name }}</span>
-        <span class="whitespace-nowrap shrink-0">
-          <Emoji e="❤" /> {{ enemy.hp }}/{{ enemy.maxHpOverride ?? enemy.def.maxHp }}
-          <span v-if="enemy.stolenGold" class="ml-1 text-amber-300"
-            ><Emoji e="🪙" /> {{ enemy.stolenGold }}</span
-          >
-        </span>
-      </div>
-      <div class="relative w-full h-2.5">
-        <div class="w-full h-full bg-slate-700 rounded overflow-hidden">
-          <div
-            class="h-full transition-[width] duration-300"
-            :class="enemy.block > 0 ? 'bg-sky-400' : 'bg-red-500'"
-            :style="{ width: `${(enemy.hp / (enemy.maxHpOverride ?? enemy.def.maxHp)) * 100}%` }"
-          />
-        </div>
-        <!-- 防御盾牌在血条右侧、与血条垂直居中；绝对定位不影响血条自身居中，有防御时血条变蓝 -->
-        <div
-          v-if="enemy.block > 0"
-          class="absolute left-full -ml-3 -mt-1 top-1/2 -translate-y-1/2 w-10 h-10 drop-shadow-[0_0_6px_rgba(56,189,248,0.8)]"
-        >
-          <span class="absolute inset-0 flex items-center justify-center text-4xl leading-none"
-            ><Emoji e="🛡"
-          /></span>
-          <span
-            class="absolute inset-0 flex items-center justify-center text-xs leading-none font-black text-white [text-shadow:0_0_4px_#0c4a6e,0_0_4px_#0c4a6e]"
-            style="top: 9px"
-            >{{ enemy.block }}</span
-          >
-        </div>
-      </div>
-      <StatusIcons :statuses="enemy.statuses" />
+      <FighterVitals :name="enemy.def.name" :hp="enemy.hp" :max-hp="enemy.maxHpOverride ?? enemy.def.maxHp" :block="enemy.block">
+        <span v-if="enemy.stolenGold" class="text-amber-300"><Emoji e="🪙" /> {{enemy.stolenGold}}</span>
+      </FighterVitals>
+      <StatusIcons :statuses="enemy.statuses" :mechanism="mechanism" />
       <!-- 状态提示放在铭牌最下方：同一排敌人的血条与 buff 才不会高低不齐 -->
-      <div v-if="enemy.pendingExplosion" class="text-center text-xs text-amber-300">待爆炸 · 不可选择</div>
-      <HoverTip v-else-if="(enemy.statuses.guarded ?? 0) > 0 && enemy.hp > 0" icon="🛡" name="被保护" text="无法被单体攻击和单体技能选中，自动打出、随机目标也会跳过它；全体攻击照常命中。先打倒或等保护者行动后即可选中" color="#7dd3fc"><span class="text-xs text-sky-300">被保护 · 单体无法选中</span></HoverTip>
-      <HoverTip v-else-if="enemy.def.deathHealFamily" icon="💚" name="同族恢复" text="死亡时将其他存活同族恢复至满血；不复活尸体，不影响待爆炸单位" color="#86efac"><span class="text-xs text-green-300">死亡恢复存活同族</span></HoverTip>
-      <HoverTip v-else-if="enemy.def.delayedExplosion" icon="💣" name="延迟爆炸" text="支付多少生命，下一回合就以该值为基础伤害爆炸；直接被击杀时爆炸基础伤害为 0。待爆炸不算尸体，不能受到任何作用" color="#fbbf24"><span class="text-xs text-amber-300">延迟爆炸</span></HoverTip>
-      <span v-else-if="enemy.def.revival" class="text-center text-xs text-purple-300">复活剩余 {{ Math.max(0, enemy.def.revival.limit - (enemy.revivesUsed ?? 0)) }} 次</span>
+      <HoverTip v-if="(enemy.statuses.guarded ?? 0) > 0 && enemy.hp > 0" icon="🛡" name="被保护" text="无法被单体攻击和单体技能选中，自动打出、随机目标也会跳过它；全体攻击照常命中。先打倒或等保护者行动后即可选中" color="#7dd3fc"><span class="text-xs text-sky-300">被保护 · 单体无法选中</span></HoverTip>
       <!-- 随从占据被转化的尸体位置 -->
       <div
         v-for="(m, mi) in minions"
@@ -351,6 +353,10 @@ const intentTip = computed(() => {
 </template>
 
 <style scoped>
+.intent {position:relative;z-index:11;background:var(--abyss);border:2px solid currentColor;padding:0 7px;box-shadow:0 3px var(--ink);line-height:24px;text-align:center}
+.intent :deep(.tip-host) {display:inline-block}
+.intent svg {vertical-align:middle;display:inline-block;width:18px;height:18px;color:currentColor}
+
 /* 铭牌：挂在模型正下方（根节点只有上内边距，padding-box 的底边就是立绘脚底，与玩家脚底齐平），不参与根节点高度 */
 .fighter-plate {
   position: absolute;

@@ -1,3 +1,4 @@
+import { ARRAY_MS } from './heroMotion'
 import type { Beat } from '@/vfx/beats'
 import { quality, options, reduced } from '@/vfx/game'
 import type { usePixels } from './usePixels'
@@ -96,10 +97,11 @@ export function useBattleCinema(opts: {
     [T in GameEvent['type']]?: (e: Ev<T>, ctx: PlayCtx) => Promise<unknown> | void
   } = {
     battleEnded: (e) => {
-      if (!quality.value) return
+      const duration = pixels.actor.end(e.result)
+      if (!quality.value && !duration) return
       // 只等胜负动作的主拍，不等粒子。否则最后一击结算时舞台会立即卸载。
       burst(spriteOf('player'), e.result === 'won' ? 'holy/blessing' : 'shadow/curse', 2.8, 370)
-      return new Promise<void>((resolve) => later(320 / options.speed, resolve))
+      return new Promise<void>((resolve) => later(duration ?? 320 / options.speed, resolve))
     },
     enemyActed: (e, { beat }) => pixels.enemyAction(e, beat),
     cardPlayed: (e, { beat }) => {
@@ -121,7 +123,7 @@ export function useBattleCinema(opts: {
       }
       if (id !== 'bladeMasterPower') return action
       swordArray()
-      return new Promise((resolve) => later(650, () => resolve(undefined)))
+      return new Promise((resolve) => later(ARRAY_MS, () => resolve(undefined)))
     },
     potionUsed: async (e) => {
       await throwPotion(e.potionId, e.enemyIndex)
@@ -152,6 +154,8 @@ export function useBattleCinema(opts: {
     },
     damageDealt: playDamage,
     maxHpDrained: async (e) => {
+      if (e.amount > 0) pixels.actor.react('hurt', 180)
+      else if (e.blocked > 0) pixels.actor.react('guard', 210)
       const el = spriteOf('player')
       if (e.blocked > 0) float(el, `🛡 -${e.blocked}`, 'fx-blocked')
       if (e.amount > 0) {
@@ -165,6 +169,7 @@ export function useBattleCinema(opts: {
     blockGained: (e) => {
       // 玩家的防御只在徽章上演，不动整块左栏
       const isPlayer = e.target === 'player'
+      if (isPlayer && e.amount > 0) pixels.actor.react('guard', 210)
       const el = isPlayer ? blockEl.value : spriteOf(e.target, e.enemyIndex)
       burst(spriteOf(e.target, e.enemyIndex), 'holy/divine-shield', 2.6)
       shieldUp(el, isPlayer ? 'fx-shield-sm' : undefined)

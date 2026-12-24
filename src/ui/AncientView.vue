@@ -7,23 +7,44 @@ defineEmits<{ choose: [id: string] }>()
 </script>
 
 <template>
-  <div
-    class="w-full h-full flex flex-col items-center justify-center gap-8 theme-bg text-slate-100"
-  >
-    <div class="text-4xl font-bold text-sky-300"><Emoji e="🏺" /> 先古遗物</div>
-    <div class="text-slate-400">三选一，开启这一局的旅程</div>
-    <div class="flex gap-6">
+  <section class="pixel px-room px-center">
+    <header>
+      <h1 class="px-heading">先古遗物</h1>
+      选择一件遗物，开启旅程
+    </header>
+    <div class="px-choices">
       <button
         v-for="id in choices"
         :key="id"
-        class="w-56 h-64 rounded-lg bg-slate-800 border-2 border-sky-400 hover:border-amber-400 hover:-translate-y-2 transition flex flex-col items-center justify-center gap-4 p-4"
+        class="px-choice px-button"
         @click="$emit('choose', id)"
       >
-        <span class="text-6xl"><Emoji :e="relics[id]?.icon" /></span>
-        <span class="text-xl font-bold text-sky-200">{{ relics[id]?.name }}</span>
-        <span class="text-sm text-slate-100 text-center leading-relaxed">{{ relics[id]?.text }}</span>
-        <span v-if="relics[id]?.lore" class="text-xs italic text-slate-300 text-center leading-relaxed">{{ relics[id]?.lore }}</span>
+        <span class="px-frame"><Emoji :e="relics[id]?.icon" /></span>
+        <strong>{{ relics[id]?.name }}</strong
+        ><small>{{ relics[id]?.text }}</small>
+        <small v-if="relics[id]?.lore" class="lore">{{ relics[id]?.lore }}</small>
       </button>
     </div>
-  </div>
+  </section>
 </template>
+<style scoped>
+header {
+  text-align: center;
+  width: 440px;
+  color: var(--muted);
+}
+h1 {
+  margin: 0 0 8px;
+}
+.px-frame {
+  width: 100px;
+  height: 100px;
+  font-size: 62px;
+}
+small.lore {
+  margin-top: auto;
+  border-top: 2px solid var(--bronze);
+  padding-top: 10px;
+  color: var(--muted);
+}
+</style>

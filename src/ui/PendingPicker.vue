@@ -74,7 +74,7 @@ const ready = computed(() => selected.value.length >= need.value.min && selected
         </template>
       </div>
       <template #footer>
-        <button class="btn-primary disabled:opacity-40" :disabled="!ready" @click="emit('resolve', selected)">
+        <button class="px-button primary" :disabled="!ready" @click="emit('resolve', selected)">
           确认
         </button>
       </template>

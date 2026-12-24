@@ -1,10 +1,22 @@
+import { createHeroMotion, doctorAction, heroMask } from './heroMotion'
+import { characterSprite } from '../characterSprites'
 import type { Beat } from '@/vfx/beats'
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { enemyCatalog } from '@/data/enemies'
 import { rawId } from '@/engine/enchant'
 import { statusById } from '@/engine/statuses'
 import type { BattleState, EnemyState, GameEvent } from '@/engine/types'
-import { attacks, auras, cardBackdrop, monsterAttacks, options, quality, ruleFor, styles } from '@/vfx/game'
+import {
+  attacks,
+  auras,
+  cardBackdrop,
+  monsterAttacks,
+  options,
+  quality,
+  reduced,
+  ruleFor,
+  styles,
+} from '@/vfx/game'
 import type { Visual, Motion } from '@/vfx/rules'
 import type { useBattleFx } from './useBattleFx'
 const bosses = new Set(enemyCatalog.filter((x) => x.role === 'boss').map((x) => x.def.id))
@@ -28,6 +40,14 @@ export function usePixels(
   enemies: () => EnemyState[],
 ) {
   const { spriteOf, toStage, lunge } = fx
+  const actor = createHeroMotion(
+    () => (reduced.value ? '' : hero()),
+    () => options.speed,
+  )
+  watch([hero, reduced], actor.reset)
+  const playerActor = computed(
+    () => heroMask(hero(), actor.clip.value?.action) ?? characterSprite(hero()),
+  )
   const bursts = ref<Burst[]>([])
   const backdrop = ref<{ key: number; id: string; duration: number }>()
   let seq = 0
@@ -46,6 +66,18 @@ export function usePixels(
     if (!el || !quality.value || !el.offsetWidth) return
     const p = point(el),
       a = from ? point(from) : p
+    const player = el === spriteOf('player')
+    // 分别对准狮纹、剑刃和横杖，以舞台坐标计算。
+    if (
+      player &&
+      actor.clip.value?.action === 'guard' &&
+      (visual === 'impacts/shield-block' || visual === 'holy/divine-shield')
+    ) {
+      if (hero() === 'plagueDoctor') {
+        p.x += 32
+        p.y -= 4
+      } else p.x += hero() === 'swordSaint' ? 13 : 22
+    }
     const limit = quality.value === 1 ? 4 : 12
     bursts.value = bursts.value.slice(1 - limit)
     bursts.value.push({
@@ -55,7 +87,7 @@ export function usePixels(
       duration: duration / options.speed,
       flip,
       key: ++seq,
-      actor: el.querySelector('img')?.src,
+      actor: player ? playerActor.value : el.querySelector('img')?.src,
       dx: a.x - p.x,
       dy: a.y - p.y,
     })
@@ -105,10 +137,12 @@ export function usePixels(
     const id = rawId(cardId),
       card = state().cards[cardId] ?? state().cards[id],
       rule = ruleFor('card', id)
+    const doctor = hero() === 'plagueDoctor' ? doctorAction(id) : undefined
+    const ranged = doctor === 'mist' || doctor === 'vial' || doctor === 'ritual'
     const rare = card?.rarity === 'gold'
     const motion: Motion =
       rule.motion ??
-      (card?.kind !== 'attack'
+      (ranged || card?.kind !== 'attack'
         ? 'cast'
         : ['throwSpear', 'swordQi'].includes(id)
           ? 'shot'
@@ -123,7 +157,7 @@ export function usePixels(
         : card?.kind === 'skill'
           ? 'holy/blessing'
           : (styles[hero()] ?? 'melee/sword-slash'))
-    return { motion, visual, rare, hit: rule.hit }
+    return { motion, visual, rare, hit: rule.hit, vialOnly: doctor === 'vial' && !rule.attack }
   }
   function playCard(id: string, b: Beat) {
     const scene = cardBackdrop(id)
@@ -132,7 +166,13 @@ export function usePixels(
       backdrop.value = { key: ++seq, id: scene, duration: duration / options.speed }
     }
     const el = spriteOf('player'),
-      { motion, visual, rare } = cardProfile(id)
+      { motion, visual, rare, vialOnly } = cardProfile(id)
+    if (b.total) actor.prepare(id, motion)
+    else actor.cast(id, motion)
+    if (!b.total && vialOnly) {
+      // 纯施毒的目标反馈由随后到达的 statusApplied 播放，不在医生身上叠祝福。
+      return lunge(el, 1, motion, false)
+    }
     if (!b.total) burst(el, visual, rare ? 2.8 : 1.9, rare ? 850 : 480)
     else if (motion === 'shot') burst(spriteOf('enemy', b.firstTarget), visual, 1.6, 192, false, el)
     else if (rare || motion === 'cast') burst(el, 'arcane/spell-charge', 2, 400)
@@ -159,10 +199,14 @@ export function usePixels(
       el = spriteOf(e.target, e.enemyIndex)
     const last = index === total,
       final = last && index > 1
+    const duration = index && !last ? 100 : final ? 208 : 175
+    if (e.target === 'player' && (e.amount > 0 || e.blocked > 0))
+      actor.react(e.amount > 0 ? 'hurt' : 'guard', duration)
     if (index && last) fx.recover()
     let hit: Visual = final || e.amount >= 15 ? 'impacts/crit-hit' : 'impacts/hit-spark'
     if (source?.type === 'cardPlayed') {
       const profile = cardProfile(source.cardId)
+      if (index && e.target === 'enemy') actor.hit(source.cardId, profile.motion, duration, index)
       if (profile.motion !== 'shot' || index > 1)
         burst(el, profile.visual, profile.rare ? 2.65 : 2.05, last ? 425 : 200)
       hit = profile.hit ?? hit
@@ -180,7 +224,7 @@ export function usePixels(
     } else if (!source) hit = 'impacts/blunt-hit'
     if (e.blocked > 0) hit = e.amount > 0 ? 'ice/ice-shatter' : 'impacts/shield-block'
     burst(el, hit, final ? 3 : 2.3, last ? 380 : 175, e.target === 'player')
-    return index && !last ? 100 : final ? 208 : 175
+    return duration
   }
   function status(
     e: Extract<GameEvent, { type: 'statusApplied' | 'statusRemoved' | 'statusTriggered' }>,
@@ -197,5 +241,17 @@ export function usePixels(
           : (rule.gain ?? fallback)
     burst(spriteOf(e.target, e.enemyIndex), visual, trigger ? 2.7 : 2.1, trigger ? 520 : 390)
   }
-  return { burst, bursts, backdrop, remove, reset, playCard, enemyAction, damage, status }
+  return {
+    actor,
+    playerActor,
+    burst,
+    bursts,
+    backdrop,
+    remove,
+    reset,
+    playCard,
+    enemyAction,
+    damage,
+    status,
+  }
 }

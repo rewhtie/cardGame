@@ -2,7 +2,7 @@
 
 import PixelFx from './vfx/PixelFx.vue'
 import StatusAura from './vfx/StatusAura.vue'
-import { characterSprite } from './characterSprites'
+import { reduced } from '@/vfx/game'
 import { usePixels } from './battle/usePixels'
 import Emoji from '@/ui/Emoji.vue'
 import { cheatsEnabled } from '@/composables/useGodMode'
@@ -19,6 +19,8 @@ import HandView from './HandView.vue'
 import PileButton from './PileButton.vue'
 import PendingPicker from './PendingPicker.vue'
 import PileModal from './PileModal.vue'
+import FighterVitals from './battle/FighterVitals.vue'
+import PixelIcon from './pixel/PixelIcon.vue'
 import StatusIcons from './StatusIcons.vue'
 import SpearFx from './SpearFx.vue'
 import LifeOverloadFx from './LifeOverloadFx.vue'
@@ -51,7 +53,8 @@ const character = computed(() => characterById(props.character))
 // 舞台与角色的 DOM 引用：模板里用 ref="..." 绑定，必须声明在本组件
 const root = ref<HTMLElement | null>(null)
 const playerEl = ref<HTMLElement | null>(null)
-const blockEl = ref<HTMLElement | null>(null)
+const vitals = ref<InstanceType<typeof FighterVitals> | null>(null)
+const blockEl = computed(() => vitals.value?.shield ?? null)
 const energyEl = ref<HTMLElement | null>(null)
 const vignette = ref<HTMLElement | null>(null)
 
@@ -177,7 +180,8 @@ const enemies = computed(() =>
   }),
 )
 const pixels = usePixels(fx, () => props.state, () => character.value.id, () => enemies.value)
-const { bursts, backdrop } = pixels
+const { bursts, backdrop, playerActor, actor } = pixels
+const { clip } = actor
 const { mentalFx, overloadFx, spearFx, resetCinema } = useBattleCinema({ cards, fx, pixels })
 const shownBlock = computed(() => props.state.player.block + lag.playerBlock)
 const playerHp = computed(() => Math.max(0, props.state.player.hp + lag.playerHp))
@@ -224,6 +228,7 @@ const enemyLayout = computed(() => {
 // 读档 / 重开：旧战斗没播完的飘字和遮罩立刻作废（队列本身由 resetFx 清空）
 watch(fxReset, () => {
   resetCinema()
+  actor.reset()
   phaseToken++
   lostShown.value = false
   fx.resetVisuals()
@@ -237,7 +242,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="root"
-    class="relative w-full h-full overflow-hidden flex flex-col px-6 pb-6 theme-bg text-slate-100"
+    class="relative w-full h-full overflow-hidden flex flex-col px-6 pb-6 pixel px-room arena"
     :class="tight ? 'pt-32' : 'pt-36'"
   >
     <MentalOverloadFx
@@ -287,43 +292,13 @@ onBeforeUnmount(() => {
 
       <div class="fighter shrink-0">
         <div ref="playerEl" class="relative">
-          <StatusAura v-if="playerHp>0" :statuses="state.player.statuses" :actor="characterSprite(character.id)" />
-          <CharacterView :id="character.id" :name="character.name" :icon="character.icon" />
+          <StatusAura v-if="playerHp>0" :statuses="state.player.statuses" :actor="playerActor" />
+          <CharacterView
+:id="character.id" :name="character.name" :icon="character.icon"
+            :clip="clip" :still="reduced" @finish="actor.finish" />
         </div>
         <div class="fighter-plate w-48">
-          <div class="flex items-center justify-between gap-2 text-sm">
-            <span class="font-bold">{{ character.name }}</span>
-            <span class="whitespace-nowrap"
-              ><Emoji e="❤" /> {{ playerHp }}/{{ state.player.maxHp }}</span
-            >
-          </div>
-          <div class="relative w-full h-2.5">
-            <div class="w-full h-full bg-slate-700 rounded overflow-hidden">
-              <div
-                class="h-full transition-[width] duration-300"
-                :class="shownBlock > 0 ? 'bg-sky-400' : 'bg-red-500'"
-                :style="{ width: `${(playerHp / Math.max(1, state.player.maxHp)) * 100}%` }"
-              />
-            </div>
-            <!-- 护盾与敌人同款：挂在血条右侧；空格挡时只隐去，节点保留给格挡特效做锚点。
-                 外圈负责垂直居中，内圈接特效的 transform（glow 会覆盖 transform，两个职责必须分开） -->
-            <div class="absolute left-full -ml-3 top-1/2 -translate-y-1/2">
-              <div
-                ref="blockEl"
-                class="relative w-10 h-10 drop-shadow-[0_0_6px_rgba(56,189,248,0.8)] transition-opacity duration-150"
-                :class="shownBlock > 0 ? 'opacity-100' : 'opacity-0 pointer-events-none'"
-              >
-                <span class="absolute inset-0 flex items-center justify-center text-4xl leading-none"
-                  ><Emoji e="🛡"
-                /></span>
-                <span
-                  class="absolute inset-0 flex items-center justify-center text-xs leading-none font-black text-white [text-shadow:0_0_4px_#0c4a6e,0_0_4px_#0c4a6e]"
-                  style="top: 9px"
-                  >{{ shownBlock }}</span
-                >
-              </div>
-            </div>
-          </div>
+          <FighterVitals ref="vitals" :name="character.name" :hp="playerHp" :max-hp="state.player.maxHp" :block="shownBlock" />
           <StatusIcons :statuses="state.player.statuses" />
         </div>
       </div>
@@ -367,7 +342,7 @@ onBeforeUnmount(() => {
 
     <div
       v-if="pickMode"
-      class="absolute left-1/2 top-[44%] z-20 -translate-x-1/2 px-5 py-2 rounded-lg bg-black/75 text-amber-200 pointer-events-none"
+      class="absolute left-1/2 top-[44%] z-20 -translate-x-1/2 px-5 py-2 px-badge pointer-events-none"
     >
       选择手牌中的一张状态牌消耗（点别处取消）
     </div>
@@ -377,13 +352,13 @@ onBeforeUnmount(() => {
       <div
         v-for="c in commandCards"
         :key="c.index"
-        class="flex items-center gap-2 rounded-lg border border-emerald-400/60 bg-emerald-950/95 px-3 py-1 text-sm shadow-lg pointer-events-auto"
+        class="flex items-center gap-2 command text-sm pointer-events-auto"
       >
         <span>指挥 <Emoji e="🌿" />{{ c.hp }}</span>
         <button
           v-for="o in COMMAND_OPTIONS"
           :key="o.choice"
-          class="btn-primary"
+          class="px-button"
           :disabled="!canAct || readonly"
           @click="emit('action', { type: 'command', minion: c.index, choice: o.choice })"
         >
@@ -396,11 +371,12 @@ onBeforeUnmount(() => {
     <div class="flex items-end justify-between h-28 shrink-0">
       <!-- 左下角：回合 / 能量 / 抽牌堆（间距用 gap-1 才能正好塞进 112px） -->
       <div class="w-40 shrink-0 flex flex-col items-start gap-1">
-        <div class="text-sm text-slate-400">回合 {{ state.turn }}</div>
-        <!-- 能量只留数字：横条没必要，回能飘字仍以这块为落点 -->
-        <div ref="energyEl" class="flex items-center gap-2 text-lg font-bold text-amber-300">
-          <Emoji e="⚡" />
-          <span class="energy-num">{{ state.player.energy }}/{{ state.player.maxEnergy }}</span>
+        <div class="resources">
+          <div ref="energyEl" class="charge" role="img" :aria-label="`能量 ${state.player.energy}/${state.player.maxEnergy}`">
+            <PixelIcon name="bolt" />
+            <span class="energy-num">{{ state.player.energy }}<small>/{{ state.player.maxEnergy }}</small></span>
+          </div>
+          <span>回合 {{ state.turn }}</span>
         </div>
         <PileButton
           data-pile="draw"
@@ -442,7 +418,7 @@ onBeforeUnmount(() => {
           />
         </div>
         <button
-          class="btn-primary"
+          class="px-button primary finish-turn"
           :disabled="!canAct || readonly"
           @click="emit('action', { type: 'endTurn' })"
         >
@@ -527,11 +503,11 @@ onBeforeUnmount(() => {
 
     <div
       v-if="lostShown && !readonly"
-      class="absolute inset-0 bg-black/70 flex flex-col items-center justify-center gap-6"
+      class="absolute inset-0 z-30 bg-black/70 flex flex-col items-center justify-center gap-6"
     >
-      <PixelFx fx="spawn/soul-rise" :actor="characterSprite(character.id)" style="top: 30%" />
-      <div class="text-5xl font-bold">战败…</div>
-      <button class="btn-primary" @click="emit('continue')">继续</button>
+      <PixelFx fx="spawn/soul-rise" :actor="playerActor" style="top: 30%" />
+      <div class="px-heading">战败…</div>
+      <button class="px-button primary" @click="emit('continue')">继续</button>
     </div>
   </div>
 </template>
@@ -571,12 +547,30 @@ onBeforeUnmount(() => {
   gap: 4px;
 }
 
+ .arena {background-image:linear-gradient(#100f1859,#100f1859),url('../assets/vault.png')}
+.command {border:2px solid #719a80;background:#152828;padding:2px 8px}
+.command button {padding:3px 9px}
+.finish-turn {width:128px;height:44px}
+.resources {display:flex;align-items:center;gap:9px;font-size:14px;color:var(--paper);white-space:nowrap;text-shadow:0 2px var(--ink)}
+.charge {display:flex;align-items:center;height:44px;padding:0 8px 0 4px;color:var(--gold);background:#48262b;border:2px solid var(--bronze);box-shadow:inset 0 3px #793b31,0 3px var(--ink);font-size:23px;font-weight:800}
+.charge small {color:var(--paper);font-size:15px}
 .energy-num {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
 }
 </style>
 <style scoped>
-.pixel-impact{position:absolute;pointer-events:none;z-index:14;width:420px;height:156px;margin:-78px 0 0 -210px;overflow:hidden;mask-image:linear-gradient(transparent,#000 12%,#000 86%,transparent);animation:pixel-travel linear both}
+/* 画布以命中点为中心，顶部容纳三倍格挡特效（69 × 3px）。只在脚下渐隐，避免遮住铭牌。 */
+.pixel-impact {
+  position: absolute;
+  pointer-events: none;
+  z-index: 14;
+  width: 420px;
+  height: 420px;
+  margin: -210px 0 0 -210px;
+  overflow: hidden;
+  mask-image: linear-gradient(#000 calc(50% + 56px), transparent calc(50% + 78px));
+  animation: pixel-travel linear both;
+}
 @keyframes pixel-travel{from{translate:var(--dx) var(--dy)}to{translate:0 0}}
 </style>

@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import Emoji from '@/ui/Emoji.vue'
+import PixelBar from './pixel/PixelBar.vue'
+import PixelButton from './pixel/PixelButton.vue'
+import { characterSprite } from './characterSprites'
+import { quitApp } from '@/platform/window'
+import { version } from '../../package.json'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import type { RunSave } from '@/engine/save'
 import { runProgress } from '@/engine/progress'
@@ -13,7 +17,7 @@ const summary = computed(() => {
   if (!r) return ''
   const p = runProgress({ ...r, current: props.save?.enter?.id ?? r.current })
   const stage = p.stage === 1 ? '第一阶段' : '第二阶段'
-  return `${stage} · 第 ${p.floor} 层 · ❤ ${r.player.hp}/${r.player.maxHp} · 💰 ${r.gold}`
+  return `${stage} · 第 ${p.floor} 层 · 生命 ${r.player.hp}/${r.player.maxHp} · 金币 ${r.gold}`
 })
 
 // 已有存档时，新游戏需要再点一次确认，避免误覆盖
@@ -31,212 +35,206 @@ function newGame() {
 }
 onBeforeUnmount(() => clearTimeout(armTimer))
 
-/** 背景飘散的火星：位置、大小、节奏各不相同 */
-const EMBERS = Array.from({ length: 18 }, (_, i) => ({
-  left: `${(i * 37 + 11) % 100}%`,
-  size: `${3 + ((i * 5) % 5)}px`,
-  delay: `${-((i * 1.7) % 9)}s`,
-  duration: `${7 + ((i * 3) % 6)}s`,
-}))
+const portrait = computed(() => characterSprite(props.save?.run.character ?? 'warrior'))
 </script>
-
 <template>
-  <div class="menu theme-bg text-slate-100">
-    <span
-      v-for="(e, i) in EMBERS"
-      :key="i"
-      class="ember"
-      :style="{
-        left: e.left,
-        width: e.size,
-        height: e.size,
-        animationDelay: e.delay,
-        animationDuration: e.duration,
-      }"
-    />
-
-    <div class="hero">
-      <div class="flame"><Emoji e="🔥" /></div>
-      <h1 class="logo">CardFire</h1>
-      <div class="tagline"><span /> 卡牌 · 爬塔 · 远征 <span /></div>
+  <section class="menu pixel">
+    <img class="land" src="@/assets/citadel.png" alt="" />
+    <img v-if="portrait" :src="portrait" alt="" class="hero" />
+    <div class="cover">
+      <h1>CardFire</h1>
+      <div class="px-heading motto">卡牌 · 爬塔 · 远征</div>
+      <nav aria-label="主菜单">
+        <PixelButton
+          v-if="save"
+          icon="play"
+          variant="primary"
+          aria-label="继续游戏"
+          @click="emit('continue')"
+          ><span
+            >继续游戏<small>{{ summary }}</small
+            ><PixelBar :value="save.run.player.hp" :max="save.run.player.maxHp" /></span
+        ></PixelButton>
+        <PixelButton
+          icon="sword"
+          :variant="armed ? 'danger' : save ? undefined : 'primary'"
+          :aria-label="armed ? '再次点击确认覆盖存档' : '新游戏'"
+          @click="newGame"
+          ><span aria-live="polite"
+            >{{ armed ? '再次点击确认' : '新游戏'
+            }}<small v-if="save">{{
+              armed ? '将覆盖当前存档' : '开始新旅程会覆盖存档'
+            }}</small></span
+          ></PixelButton
+        >
+        <PixelButton icon="book" @click="emit('codex')">图鉴</PixelButton>
+        <PixelButton icon="gear" @click="emit('settings')">设置</PixelButton>
+      </nav>
     </div>
-
-    <nav class="buttons">
-      <button v-if="save" class="entry primary" @click="emit('continue')">
-        <span class="entry-title">继续游戏</span>
-        <span class="entry-sub">{{ summary }}</span>
-      </button>
-      <button class="entry" :class="{ danger: armed, primary: !save }" @click="newGame">
-        <span class="entry-title">{{ armed ? '再点一次，覆盖存档' : '新游戏' }}</span>
-        <span v-if="save && !armed" class="entry-sub">会覆盖当前存档</span>
-      </button>
-      <button class="entry" @click="emit('codex')">
-        <span class="entry-title">图鉴</span>
-      </button>
-      <button class="entry" @click="emit('settings')">
-        <span class="entry-title">设置</span>
-      </button>
-    </nav>
-  </div>
+    <footer>
+      <span>v{{ version }}</span
+      ><PixelButton icon="exit" @click="quitApp">退出游戏</PixelButton>
+    </footer>
+  </section>
 </template>
-
 <style scoped>
 .menu {
-  position: relative;
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 0;
   overflow: hidden;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 3.5rem;
 }
-
-/* 标题 */
+.land {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
 .hero {
+  position: absolute;
+  left: 57%;
+  bottom: 18%;
+  transform: translateX(-50%);
+  width: 24%;
+  height: 37%;
+  object-fit: contain;
+  object-position: bottom;
+  filter: drop-shadow(4px -2px #ff935b) drop-shadow(0 6px #100e1a);
+}
+.cover {
   position: relative;
-  z-index: 1;
+  width: 480px;
+  margin: 0 0 32px 88px;
   text-align: center;
 }
-.flame {
-  font-size: 3rem;
-  filter: drop-shadow(0 0 16px rgba(200, 32, 42, 0.75));
-  animation: flicker 2.4s ease-in-out infinite;
-}
-.logo {
+h1 {
+  font-size: 102px;
+  font-weight: 1000;
+  line-height: 1.14;
+  letter-spacing: -4px;
   margin: 0;
-  font-size: 5.5rem;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  line-height: 1.1;
-  /* 骨白字 + 粗墨描边 + 血红投影：与手绘立绘的粗墨线一致 */
-  color: #f2e6cc;
-  -webkit-text-stroke: 3px #0d0a08;
+  color: #ffdb88;
+  -webkit-text-stroke: 6px #1c0b1e;
   paint-order: stroke fill;
   text-shadow:
-    0 5px 0 #7c1018,
-    0 8px 0 #0d0a08,
-    0 0 36px rgba(200, 32, 42, 0.45);
+    0 -4px #fff2c1,
+    0 5px #e78042,
+    0 10px #9f3030,
+    0 14px #56172c,
+    5px 17px #090810;
 }
-.tagline {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  margin-top: 0.6rem;
-  font-size: 0.95rem;
-  letter-spacing: 0.4em;
-  color: #a38f70;
+.motto {
+  font-size: 17px;
+  letter-spacing: 6px;
+  margin: 22px 48px 40px;
 }
-.tagline span {
-  width: 4rem;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(200, 32, 42, 0.8));
+nav {
+  display: grid;
+  gap: 14px;
+  margin: auto;
+  width: 354px;
+  filter: drop-shadow(0 5px #080711);
 }
-.tagline span:last-child {
-  transform: scaleX(-1);
-}
-
-/* 按钮：墨底 + 粗黑描边 + 骨白内线，像插画里的墨线勾边 */
-.buttons {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-  width: 22rem;
-}
-.entry {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.15rem;
-  padding: 0.85rem 1rem;
-  cursor: pointer;
-  color: #f2e6cc;
-  background: linear-gradient(180deg, #2a221c, #15100d);
-  border: 3px solid #0d0a08;
-  border-radius: 10px;
+nav .px-button {
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  letter-spacing: 4px;
+  min-height: 58px;
+  border: 0;
+  padding: 12px 8px;
   box-shadow:
-    inset 0 0 0 2px rgba(201, 180, 143, 0.55),
-    0 4px 0 #0d0a08,
-    0 8px 18px rgba(0, 0, 0, 0.55);
-  transition:
-    transform 0.15s,
-    box-shadow 0.15s,
-    filter 0.15s;
+    inset 0 0 0 3px var(--bronze),
+    inset 0 0 0 6px #160f1b,
+    inset 0 9px #ffffff24,
+    inset 0 -10px #0005;
+  background-color: #292437;
+  clip-path: polygon(
+    0 8px,
+    4px 8px,
+    4px 4px,
+    8px 4px,
+    8px 0,
+    calc(100% - 8px) 0,
+    calc(100% - 8px) 4px,
+    calc(100% - 4px) 4px,
+    calc(100% - 4px) 8px,
+    100% 8px,
+    100% calc(100% - 8px),
+    calc(100% - 8px) calc(100% - 8px),
+    calc(100% - 8px) 100%,
+    8px 100%,
+    8px calc(100% - 8px),
+    0 calc(100% - 8px)
+  );
 }
-.entry:hover {
-  transform: translateY(-2px);
-  box-shadow:
-    inset 0 0 0 2px rgba(242, 230, 204, 0.8),
-    0 6px 0 #0d0a08,
-    0 0 22px rgba(200, 32, 42, 0.45);
-  filter: brightness(1.12);
+nav .primary {
+  background-color: #a32e34;
+  --bronze: #ffc96e;
 }
-.entry:active {
-  transform: translateY(0);
+nav .danger {
+  background-color: #681829;
 }
-.entry-title {
-  font-size: 1.25rem;
-  font-weight: 800;
-  letter-spacing: 0.3em;
-  text-indent: 0.3em;
-}
-.entry-sub {
-  font-size: 0.78rem;
-  color: #a38f70;
-}
-/* 主操作：血红填充 */
-.entry.primary {
-  color: #fbf5e8;
-  background: linear-gradient(180deg, #d42a33, #8f121b);
-  text-shadow: 0 2px 0 #0d0a08;
-}
-.entry.primary .entry-sub {
-  color: rgba(251, 245, 232, 0.8);
-}
-/* 二次确认：墨底血字 + 红色内线警示 */
-.entry.danger {
-  color: #f08a8a;
-  background: linear-gradient(180deg, #3a0f12, #1a0708);
-  box-shadow:
-    inset 0 0 0 2px #c8202a,
-    0 4px 0 #0d0a08,
-    0 8px 18px rgba(0, 0, 0, 0.55);
-}
-
-/* 火星 */
-.ember {
+nav :deep(svg) {
   position: absolute;
-  bottom: -10px;
-  border-radius: 50%;
-  background: #f08a5a;
-  box-shadow: 0 0 8px 2px rgba(200, 32, 42, 0.8);
-  opacity: 0;
-  animation: rise linear infinite;
+  left: 42px;
+  top: 15px;
 }
-@keyframes rise {
-  0% {
-    transform: translate(0, 0);
-    opacity: 0;
-  }
-  10% {
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate(2rem, -46rem);
-    opacity: 0;
-  }
+nav .px-button:is(:hover, :focus-visible) {
+  --bronze: var(--gold);
+  transform: translateX(7px);
+  background-color: #66313a;
 }
-@keyframes flicker {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.1) translateY(-2px);
-  }
+nav .px-button:is(:hover, :focus-visible)::before {
+  content: '';
+  position: absolute;
+  left: 15px;
+  top: 21px;
+  height: 16px;
+  background: var(--gold);
+  clip-path: polygon(
+    0 0,
+    33% 0,
+    33% 20%,
+    66% 20%,
+    66% 40%,
+    100% 40%,
+    100% 60%,
+    66% 60%,
+    66% 80%,
+    33% 80%,
+    33% 100%,
+    0 100%
+  );
+  width: 12px;
+}
+.px-bar {
+  margin: 4px auto 0;
+  height: 9px;
+}
+small {
+  display: block;
+  letter-spacing: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--paper);
+  margin-top: 3px;
+}
+footer {
+  position: absolute;
+  bottom: 20px;
+  left: 56px;
+  right: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+}
+footer button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--abyss);
 }
 </style>

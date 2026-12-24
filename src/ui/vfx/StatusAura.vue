@@ -20,7 +20,8 @@ const ids = computed(() => activeAuras(props.statuses, quality.value === 2 ? 2 :
 .aura {
   position: absolute;
   inset: -5px;
-  overflow: hidden;
+  /* 头顶光环、眩晕星星可以超出模型，左右和脚下仍按原边界裁切。 */
+  clip-path: inset(-100% 0 0);
   opacity: 0.44;
   pointer-events: none;
   z-index: 2;

@@ -49,7 +49,7 @@ const items = computed(() => {
           :progress="evolveCounts?.[it.card.id]"
         />
       </div>
-      <div v-else class="py-10 text-center text-slate-400">空</div>
+      <div v-else class="py-10 text-center text-[var(--muted)]">{{ title }}中没有卡牌</div>
     </CardPanel>
   </div>
 </template>

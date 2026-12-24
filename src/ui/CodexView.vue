@@ -9,7 +9,13 @@ import { upgradeCard } from '@/engine/enchant'
 import { useGodMode } from '@/composables/useGodMode'
 import { useRun } from '@/composables/useRun'
 import { useDevHotState } from '@/composables/useDevHotState'
-import CardPanel from './CardPanel.vue'
+import { enemyCatalog } from '@/data/enemies'
+import { ROLES } from '@/data/enemySpec'
+import { STATUSES, statusTip, statusById } from '@/engine/statuses'
+import { enemySprite, enemySpriteFlipped } from './enemySprites'
+import PixelTabs from './pixel/PixelTabs.vue'
+import PixelButton from './pixel/PixelButton.vue'
+
 import UpgradableCard from './UpgradableCard.vue'
 
 const FxGallery = defineAsyncComponent(() => import('./vfx/FxGallery.vue'))
@@ -17,23 +23,26 @@ const showFx = ref(false)
 
 defineEmits<{ close: [] }>()
 
-type Tab = Rarity | 'colorless' | 'relic' | 'potion'
-const TABS: { value: Tab; label: string }[] = [
+const sections = { card: '卡牌', relic: '遗物', potion: '药水', monster: '怪物', status: '状态' }
+const section = ref<keyof typeof sections>('card')
+type Tab = Rarity | 'colorless'
+const tabs: { value: Tab; label: string }[] = [
   { value: 'gold', label: '金卡' },
   { value: 'blue', label: '蓝卡' },
   { value: 'white', label: '白卡' },
   { value: 'colorless', label: '无色' },
-  { value: 'status', label: '状态' },
-  { value: 'curse', label: '诅咒' },
-  { value: 'relic', label: '遗物' },
-  { value: 'potion', label: '药水' },
+  { value: 'status', label: '状态牌' },
+  { value: 'curse', label: '诅咒牌' },
 ]
-
 const tab = ref<Tab>('gold')
-/** 左侧职业栏的筛选：null 为全部，COLORLESS 为无色牌；状态牌 / 诅咒牌 / 药水不属于任何职业，不受影响 */
-const COLORLESS = 'colorless'
-const charId = ref<string | null>(null)
-useDevHotState(import.meta.hot, 'codex', { tab, charId })
+const jobs = [
+  { value: '', label: '全部' },
+  ...characters.map((c) => ({ value: c.id, label: c.name })),
+]
+const charId = ref('')
+const role = ref('')
+const kind = ref('')
+useDevHotState(import.meta.hot, 'codex', { section, tab, charId, role, kind })
 const character = computed(() => characters.find((c) => c.id === charId.value))
 const colorlessSet = new Set(colorlessAllIds)
 /**
@@ -45,38 +54,60 @@ const cardsOf = (t: Rarity | 'colorless') => {
   return Object.values(cards).filter(
     (c) =>
       c.rarity === t &&
-      (t === 'status' || t === 'curse' ||
+      (t === 'status' ||
+        t === 'curse' ||
         (!colorlessSet.has(c.id) && (!character.value || character.value.allCards.includes(c.id)))),
   )
 }
-/** 分页随左侧栏变化：无色栏不显示金蓝白和遗物；职业栏不显示无色分页 */
+
+const groups = computed(() =>
+  tabs
+    .filter((t) => !character.value || t.value !== 'colorless')
+    .map((t) => ({ ...t, list: cardsOf(t.value) })),
+)
 const visibleTabs = computed(() =>
-  TABS.filter((t) => {
-    if (charId.value === COLORLESS) return !['gold', 'blue', 'white', 'relic'].includes(t.value)
-    if (character.value) return t.value !== 'colorless'
-    return true
-  }),
+  groups.value.map(({ value, label, list }) => ({ value, label, count: list.length })),
 )
 watch(visibleTabs, (list) => {
-  if (!list.some((t) => t.value === tab.value)) tab.value = list[0]!.value
+  if (!list.some((t) => t.value === tab.value)) tab.value = 'gold'
 })
-const relicsOfAll = () =>
-  Object.values(relics).filter((r) => {
-    // 无色栏没有专属遗物
-    if (charId.value === COLORLESS) return false
-    return !character.value || [...character.value.relics, ...(character.value.exclusiveRelics ?? [])].includes(r.id)
-  })
-const cardList = computed(() =>
-  tab.value === 'relic' || tab.value === 'potion' ? [] : cardsOf(tab.value),
+const cardList = computed(() => groups.value.find((t) => t.value === tab.value)?.list ?? [])
+const itemList = computed(() => {
+  if (section.value === 'potion') return Object.values(potions)
+  const c = character.value
+  return Object.values(relics).filter(
+    (r) => !c || c.relics.includes(r.id) || c.exclusiveRelics?.includes(r.id),
+  )
+})
+const roleNames = { monster: '普通', elite: '精英', boss: '首领', other: '其他' }
+const roles = [
+  { value: '', label: '全部' },
+  ...ROLES.map((value) => ({ value, label: roleNames[value] })),
+]
+const enemies = computed(() => enemyCatalog.filter((e) => !role.value || role.value === e.role))
+const kinds = [
+  { value: '', label: '全部' },
+  { value: 'buff', label: '增益与机制' },
+  { value: 'debuff', label: '负面状态' },
+]
+const statuses = computed(() =>
+  STATUSES.filter((d) => !kind.value || kind.value === d.kind).map((d) => ({
+    ...d,
+    tip: statusTip(d, 1),
+  })),
 )
-const itemList = computed(() => (tab.value === 'potion' ? Object.values(potions) : relicsOfAll()))
-const count = (t: Tab) => {
-  if (t === 'relic') return relicsOfAll().length
-  if (t === 'potion') return Object.keys(potions).length
-  return cardsOf(t).length
-}
-const isCardTab = computed(() => tab.value !== 'relic' && tab.value !== 'potion')
-
+const count = computed(() => {
+  switch (section.value) {
+    case 'card':
+      return cardList.value.length
+    case 'monster':
+      return enemies.value.length
+    case 'status':
+      return statuses.value.length
+    default:
+      return itemList.value.length
+  }
+})
 // 上帝模式（仅开发）：对局中可在图鉴里直接获得卡牌 / 药水 / 遗物
 const { run, send } = useRun()
 const { godMode } = useGodMode()
@@ -105,200 +136,278 @@ function grant(kind: 'card' | 'potion' | 'relic', id: string) {
 
 <template>
   <FxGallery v-if="showFx" @close="showFx = false" />
-  <div v-else class="absolute inset-0 z-30 bg-black/85 flex items-center justify-center p-8">
-    <!-- 左侧职业栏：平时收起只露出图标，悬停时整条伸出并显示名称 -->
-    <nav class="rail" aria-label="职业筛选">
-      <button class="rail-item" :class="{ active: charId === null }" @click="charId = null">
-        <span class="rail-icon"><Emoji e="📚" /></span>
-        <span class="rail-name">全部</span>
-      </button>
-      <button
-        v-for="c in characters"
-        :key="c.id"
-        class="rail-item"
-        :class="{ active: charId === c.id }"
-        @click="charId = c.id"
+  <section v-else class="codex pixel">
+    <nav class="px-panel" aria-label="图鉴分类">
+      <h1 class="px-heading">冒险图鉴</h1>
+      <PixelButton
+        v-for="(name, id) in sections"
+        :key="id"
+        :icon="id"
+        :aria-label="name"
+        :aria-pressed="section === id"
+        @click="section = id"
+        >{{ name }}</PixelButton
       >
-        <span class="rail-icon"><Emoji :e="c.icon" /></span>
-        <span class="rail-name">{{ c.name }}</span>
-      </button>
-      <button class="rail-item" :class="{ active: charId === COLORLESS }" @click="charId = COLORLESS">
-        <span class="rail-icon"><Emoji e="🃏" /></span>
-        <span class="rail-name">无色</span>
-      </button>
+      <PixelButton icon="fx" @click="showFx = true">特效图鉴</PixelButton>
     </nav>
-    <!-- 固定高度：切换分页时弹框尺寸不跳动 -->
-    <CardPanel title="图鉴" class="w-[1100px] h-full" closable @close="$emit('close')">
-      <template #toolbar>
-        <button
-          v-for="t in visibleTabs"
-          :key="t.value"
-          class="tab"
-          :class="{ active: tab === t.value }"
-          @click="tab = t.value"
+    <main class="px-panel">
+      <header>
+        <h2>
+          {{ sections[section] }} <span class="px-badge">{{ count }}</span>
+        </h2>
+        <PixelTabs
+          v-if="section === 'card' || section === 'relic'"
+          v-model="charId"
+          :items="jobs"
+          aria-label="职业筛选"
+        />
+        <PixelTabs
+          v-if="section === 'monster'"
+          v-model="role"
+          :items="roles"
+          aria-label="怪物类型"
+        />
+        <PixelTabs
+          v-if="section === 'status'"
+          v-model="kind"
+          :items="kinds"
+          aria-label="状态类型"
+        />
+        <PixelButton aria-label="关闭" variant="danger" tip="关闭图鉴" @click="$emit('close')"
+          >✕</PixelButton
         >
-          {{ t.label }}（{{ count(t.value) }}）
-        </button>
-        <button class="tab" @click="showFx = true">特效图鉴</button>
-      </template>
-
-      <div v-if="isCardTab" class="flex flex-wrap justify-center content-start gap-4">
-        <div v-for="card in cardList" :key="card.id" class="flex flex-col items-center gap-1">
-          <UpgradableCard
-            :card="card"
-            :upgraded="
-              card.rarity === 'curse' || card.rarity === 'status' ? undefined : upgradeCard(card)
-            "
-          />
-          <button v-if="canGrant" class="grant" @click="grant('card', card.id)">加入</button>
-        </div>
-        <div v-if="!cardList.length" class="py-10 text-slate-400">暂无</div>
-      </div>
-      <div v-else class="grid grid-cols-2 content-start gap-3">
-        <div
-          v-for="r in itemList"
-          :key="r.id"
-          class="flex items-center gap-4 p-4 rounded-lg bg-slate-900/70 border border-amber-500/30"
-        >
-          <span class="text-4xl"><Emoji :e="r.icon" /></span>
-          <div class="flex-1">
-            <div class="font-bold text-amber-300">{{ r.name }}</div>
-            <div class="text-sm text-slate-300">{{ r.text }}</div>
-            <div v-if="r.lore" class="text-xs italic text-slate-400">{{ r.lore }}</div>
+      </header>
+      <PixelTabs
+        v-if="section === 'card'"
+        v-model="tab"
+        aria-label="卡牌类型"
+        :items="visibleTabs"
+      />
+      <div :key="[section, tab, charId, kind, role].join(':')" class="entries" :class="section">
+        <p v-if="!count">暂无对应条目</p>
+        <template v-else-if="section === 'card'">
+          <div v-for="card in cardList" :key="card.id" class="card-slot">
+            <UpgradableCard
+              :card="card"
+              :upgraded="
+                card.rarity === 'curse' || card.rarity === 'status' ? undefined : upgradeCard(card)
+              "
+            />
+            <PixelButton v-if="canGrant" @click="grant('card', card.id)">加入</PixelButton>
           </div>
-          <button
-            v-if="canGrant"
-            class="grant"
-            @click="grant(tab === 'potion' ? 'potion' : 'relic', r.id)"
-          >
-            加入
-          </button>
-        </div>
+        </template>
+        <template v-else-if="section === 'monster'">
+          <article v-for="{ def, role: rank } in enemies" :key="def.id" class="archive-entry">
+            <div class="px-frame">
+              <img
+                v-if="enemySprite(def.id)"
+                :src="enemySprite(def.id)"
+                :class="{ flip: enemySpriteFlipped(def.id) }"
+                alt=""
+              /><Emoji v-else :e="def.icon ?? '👹'" />
+            </div>
+            <h3>
+              {{ def.name }} <span class="px-badge">{{ roleNames[rank] }}</span>
+            </h3>
+            <p>生命 {{ def.maxHp }}</p>
+            <small v-for="(n, key) in def.startStatuses" :key="key"
+              >{{ statusById[key]?.name ?? key }} ×{{ n }}
+            </small>
+          </article>
+        </template>
+        <template v-else-if="section === 'status'">
+          <article v-for="d in statuses" :key="d.id" class="archive-entry">
+            <span class="px-frame"><Emoji :e="d.icon" /></span>
+            <div>
+              <h3>
+                {{ d.name }}
+                <span class="px-badge">{{ d.kind === 'buff' ? '增益 / 机制' : '负面' }}</span>
+              </h3>
+              <p>{{ d.tip.perLayer }}</p>
+              <small>{{ d.tip.duration }}</small>
+            </div>
+          </article>
+        </template>
+        <template v-else>
+          <article v-for="r in itemList" :key="r.id" class="archive-entry">
+            <span class="px-frame"><Emoji :e="r.icon" /></span>
+            <div>
+              <h3>{{ r.name }}</h3>
+              <p>{{ r.text }}</p>
+              <small v-if="r.lore">{{ r.lore }}</small>
+            </div>
+            <PixelButton
+              v-if="canGrant"
+              @click="grant(section === 'potion' ? 'potion' : 'relic', r.id)"
+              >加入</PixelButton
+            >
+          </article>
+        </template>
       </div>
-
-      <!-- 底部操作提示栏：右对齐，卡牌分页的 Tip 与上帝模式（开发）提示并排 -->
-      <template v-if="isCardTab || canGrant" #footer>
-        <div class="flex w-full items-center justify-end gap-6 text-xs">
-          <span v-if="isCardTab" class="text-slate-400">
-            <b class="text-amber-400/80">Tip：</b
-            >右键点击卡牌，查看升级后的效果（状态牌、诅咒牌无升级）
-          </span>
-          <span v-if="canGrant" class="text-amber-300">
-            上帝模式：点击「加入」直接获得（卡牌进入牌组，下一场战斗生效）
-            <span v-if="granted" class="ml-2 text-emerald-300 font-bold">{{ granted }}</span>
-          </span>
-        </div>
-      </template>
-    </CardPanel>
-  </div>
+      <footer
+        v-if="section === 'card' || (canGrant && section !== 'status' && section !== 'monster')"
+      >
+        <span v-if="section === 'card'"
+          >右键或长按卡牌查看锻造与成长效果，状态牌和诅咒牌无法锻造。</span
+        >
+        <span v-if="canGrant" role="status">{{ granted || '上帝模式：点击「加入」直接获得' }}</span>
+      </footer>
+    </main>
+  </section>
 </template>
-
 <style scoped>
-.rail {
+.codex {
   position: absolute;
-  top: 50%;
-  left: 0;
-  z-index: 40;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: 205px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+  padding: 20px;
+  font-size: 17px;
+}
+nav,
+main {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.6rem 0.5rem 0.6rem 0;
-  width: 3.6rem;
-  overflow: hidden;
-  transform: translateY(-50%);
-  background: linear-gradient(90deg, #131a33, #0d1224);
-  border: 1px solid rgba(251, 191, 36, 0.45);
-  border-left: none;
-  border-radius: 0 14px 14px 0;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
-  transition:
-    width 0.2s ease,
-    box-shadow 0.2s;
+  gap: 14px;
 }
-.rail:hover {
-  width: 10rem;
-  box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.7),
-    0 0 22px rgba(251, 191, 36, 0.25);
+nav {
+  background: #1a1724;
 }
-.rail-item {
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 24px;
+  gap: 6px;
+  min-height: 64px;
+}
+nav button {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  width: 100%;
-  padding: 0.35rem 0.5rem 0.35rem 0.4rem;
-  color: #d8c8b0;
-  white-space: nowrap;
-  cursor: pointer;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 0 999px 999px 0;
-  transition:
-    background 0.15s,
-    color 0.15s;
+  gap: 14px;
+  font-size: 19px;
+  padding: 14px;
+  background: var(--slate);
+  border-color: #51404c;
 }
-.rail-item:hover {
-  color: #fde68a;
-  background: rgba(251, 191, 36, 0.12);
+nav button[aria-pressed='true']::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  background: var(--gold);
+  transform: rotate(45deg);
+  margin-left: auto;
 }
-.rail-item.active {
-  font-weight: 700;
-  color: #1c1917;
-  background: linear-gradient(90deg, #fcd34d, #d97706);
+nav button:last-child {
+  margin-top: auto;
 }
-.rail-icon {
-  flex: none;
+main {
+  padding: 20px;
+}
+header,
+footer {
   display: flex;
   align-items: center;
+  gap: 30px;
+}
+header {
+  border-bottom: 2px solid #624852;
+  padding-bottom: 14px;
+}
+header > button {
+  margin-left: auto;
+}
+h2,
+h3 {
+  color: var(--gold);
+}
+h2 {
+  font-size: 24px;
+}
+.px-badge {
+  vertical-align: middle;
+}
+.entries {
+  flex: 1;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 10px;
+  background: #14121e;
+  border: 2px solid var(--ink);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.entries.card {
+  display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  width: 2.4rem;
-  height: 2.4rem;
-  font-size: 1.5rem;
-  background: radial-gradient(circle at 50% 35%, #334155, #0f172a 85%);
-  border: 2px solid rgba(252, 211, 77, 0.6);
-  border-radius: 50%;
+  gap: 16px;
+  padding: 18px 8px;
 }
-.rail-name {
-  opacity: 0;
-  transition: opacity 0.15s;
+.card-slot {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
 }
-.rail:hover .rail-name {
-  opacity: 1;
+.archive-entry {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--slate);
+  padding: 14px;
+  border: 2px solid #483849;
+  box-shadow:
+    inset 0 3px #ffffff08,
+    0 3px var(--ink);
 }
-/* 分页标签：与弹框金边呼应，选中态为金色 */
-.tab {
-  padding: 0.35rem 1.1rem;
-  font-size: 0.9rem;
-  color: #d8c8b0;
-  cursor: pointer;
-  background: rgba(45, 34, 28, 0.8);
-  border: 1px solid rgba(251, 191, 36, 0.25);
-  border-radius: 999px;
-  transition:
-    color 0.15s,
-    background 0.15s,
-    border-color 0.15s;
+.archive-entry button {
+  flex: none;
+  margin-left: auto;
 }
-.tab:hover {
-  color: #fde68a;
-  border-color: rgba(251, 191, 36, 0.6);
+.px-frame {
+  font-size: 36px;
+  flex: none;
+  min-width: 68px;
+  height: 68px;
 }
-.tab.active {
-  font-weight: 700;
-  color: #1c1917;
-  background: linear-gradient(180deg, #fcd34d, #d97706);
-  border-color: #fef3c7;
+p {
+  line-height: 1.45;
+  margin: 4px 0;
 }
-.grant {
-  padding: 0.2rem 0.9rem;
-  font-size: 0.85rem;
-  color: #18100c;
-  font-weight: 700;
-  background: #fbbf24;
-  border-radius: 6px;
-  cursor: pointer;
+small,
+footer {
+  color: var(--muted);
+  font-size: 15px;
 }
-.grant:hover {
-  background: #fcd34d;
+.monster {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.monster article {
+  display: block;
+  text-align: center;
+}
+.monster .px-frame {
+  height: 140px;
+  margin-bottom: 8px;
+  background: linear-gradient(#181521 78%, #463044 78% 81%, #302535 81%);
+}
+img {
+  height: 118px;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: bottom;
+}
+.flip {
+  transform: scaleX(-1);
+}
+footer {
+  justify-content: space-between;
 }
 </style>

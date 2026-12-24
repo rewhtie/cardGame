@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PixelSlider from '../pixel/PixelSlider.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { characters } from '@/data/characters'
 import { enemyCatalog } from '@/data/enemies'
@@ -124,17 +125,17 @@ const ranges = [
 
 <template>
   <section
-    class="gallery theme-bg"
+    class="gallery pixel"
     aria-label="特效图鉴"
     @keydown.esc.stop="showLicense ? (showLicense = false) : $emit('close')"
   >
     <header>
-      <button @click="$emit('close')">‹ 返回图鉴</button>
+      <button class="px-button" @click="$emit('close')">‹ 返回图鉴</button>
       <h2>特效图鉴</h2>
       <span>{{ categories.length }} 类 · {{ catalog.length }} 个特效</span>
-      <button class="credits" @click="showLicense = true">PixelFX · 许可</button>
+      <button class="px-button credits" @click="showLicense = true">PixelFX · 许可</button>
     </header>
-    <aside class="index">
+    <aside class="px-panel index">
       <input
         ref="search"
         v-model="query"
@@ -149,7 +150,11 @@ const ranges = [
             {{ c.title }}（{{ c.count }}）
           </option>
         </select>
-        <button :aria-pressed="onlyFavorites" @click="onlyFavorites = !onlyFavorites">
+        <button
+          class="px-button"
+          :aria-pressed="onlyFavorites"
+          @click="onlyFavorites = !onlyFavorites"
+        >
           ★ {{ library.favorites.length }}
         </button>
       </div>
@@ -158,6 +163,7 @@ const ranges = [
         <button
           v-for="fx in filtered"
           :key="fx.id"
+          class="px-button"
           :aria-pressed="current.id === fx.id"
           @click="choose(fx)"
         >
@@ -165,7 +171,7 @@ const ranges = [
           ><small>{{ fx.title }}</small>
         </button>
         <p v-if="!filtered.length">
-          没有符合条件的特效。<button @click="clearFilters">清空筛选</button>
+          没有符合条件的特效。<button class="px-button" @click="clearFilters">清空筛选</button>
         </p>
       </div>
     </aside>
@@ -173,7 +179,7 @@ const ranges = [
       <div class="row title">
         <h2>{{ current.name }}</h2>
         <span>{{ current.english }}</span>
-        <button :aria-pressed="favorite" @click="toggleFavorite">
+        <button class="px-button" :aria-pressed="favorite" @click="toggleFavorite">
           {{ favorite ? '★ 已收藏' : '☆ 收藏' }}
         </button>
       </div>
@@ -187,10 +193,10 @@ const ranges = [
         :replay="replay"
       />
       <div class="row controls">
-        <button class="primary" @click="paused = !paused">
+        <button class="px-button primary" @click="paused = !paused">
           {{ paused ? '▶ 播放' : 'Ⅱ 暂停' }}
         </button>
-        <button @click="restart">重播</button>
+        <button class="px-button" @click="restart">重播</button>
         <input
           ref="idInput"
           readonly
@@ -198,7 +204,7 @@ const ranges = [
           aria-label="特效 ID"
           @click="idInput?.select()"
         />
-        <button @click="copyId">复制 ID</button>
+        <button class="px-button" @click="copyId">复制 ID</button>
       </div>
       <div class="row scene">
         <select v-model="hero" aria-label="预览角色">
@@ -216,16 +222,15 @@ const ranges = [
         </select>
       </div>
     </main>
-    <aside class="params">
+    <aside class="px-panel params">
       <div class="row">
         <h3>演出参数</h3>
-        <button @click="settings = { ...defaults }">重置</button>
+        <button class="px-button" @click="settings = { ...defaults }">重置</button>
       </div>
       <label v-for="r in ranges" :key="r.key"
         >{{ r.label }}<output>{{ settings[r.key] }}{{ r.unit }}</output>
-        <input
-          v-model.number="settings[r.key]"
-          type="range"
+        <PixelSlider
+          v-model="settings[r.key]"
           :aria-label="r.label"
           :min="r.min"
           :max="r.max"
@@ -240,18 +245,20 @@ const ranges = [
           placeholder="预设名称"
           maxlength="24"
           aria-label="预设名称"
-        /><button :disabled="!presetName.trim()">保存</button>
+        /><button class="px-button" :disabled="!presetName.trim()">保存</button>
       </form>
       <small role="status">{{ message || '保存当前特效和演出参数' }}</small>
       <div class="presets">
         <div v-for="(p, i) in library.presets" :key="p.name" class="row">
-          <button :title="p.id" @click="apply(p)">{{ p.name }}</button>
-          <button :aria-label="`删除预设 ${p.name}`" @click="removePreset(i)">×</button>
+          <button class="px-button" :title="p.id" @click="apply(p)">{{ p.name }}</button>
+          <button class="px-button" :aria-label="`删除预设 ${p.name}`" @click="removePreset(i)">
+            ×
+          </button>
         </div>
       </div>
     </aside>
     <div v-if="showLicense" class="license">
-      <button @click="showLicense = false">返回特效图鉴</button>
+      <button class="px-button" @click="showLicense = false">返回特效图鉴</button>
       <pre>{{ license + '\n' + notice }}</pre>
     </div>
   </section>
@@ -264,10 +271,10 @@ const ranges = [
   z-index: 40;
   color: #f2e6cc;
   display: grid;
-  grid-template-columns: 260px 1fr 270px;
+  grid-template-columns: 282px minmax(0, 1fr) 290px;
   grid-template-rows: 60px minmax(0, 1fr);
-  gap: 0 24px;
-  padding: 0 24px 16px;
+  gap: 12px 16px;
+  padding: 0 20px 20px;
   font-size: 17px;
   accent-color: #e6bd76;
 }
@@ -279,13 +286,13 @@ header,
 }
 header {
   grid-column: 1/-1;
-  border-bottom: 1px solid #694331;
+  border-bottom: 2px solid var(--bronze);
   gap: 20px;
 }
 h2,
 h3 {
   margin: 0;
-  color: #f3cc89;
+  color: var(--gold);
 }
 h2 {
   font-size: 25px;
@@ -296,7 +303,7 @@ h3 {
 small,
 header span,
 .title span {
-  color: #c8af96;
+  color: var(--muted);
   font-size: 15px;
 }
 .credits,
@@ -304,48 +311,29 @@ header span,
 .params h3 + button {
   margin-left: auto;
 }
-button,
-input,
-select {
-  font: inherit;
+button {
   min-width: 0;
-  border: 1px solid #684332;
-  border-radius: 4px;
-  color: inherit;
-  background: #271c16;
-  padding: 7px 11px;
-}
-button,
-select,
-input[type='range'] {
-  cursor: pointer;
-}
-button:hover,
-select:hover {
-  border-color: #e6bd76;
-  color: #f6cf8b;
-}
-button:disabled,
-select:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-:focus-visible {
-  outline: 2px solid #f3cc89;
-  outline-offset: -2px;
-}
-button[aria-pressed='true'],
-.primary {
-  background: #781922;
-  color: #ffe2ac;
-  border-color: #c86048;
+  padding: 6px 10px;
+  font-size: 16px;
 }
 input:not([type='checkbox']),
 select {
+  min-width: 0;
   width: 100%;
+  font: inherit;
+  border: 2px solid #705363;
+  background: var(--abyss);
+  color: var(--paper);
+  padding: 7px 9px;
+}
+select {
+  cursor: pointer;
+}
+select:disabled {
+  opacity: 0.55;
 }
 input::placeholder {
-  color: #bcaa94;
+  color: var(--muted);
 }
 .row button {
   flex-shrink: 0;
@@ -371,22 +359,25 @@ main {
   justify-content: space-between;
   width: 100%;
   border: 0;
-  border-bottom: 1px solid #493226;
-  background: none;
+  border-bottom: 1px solid #504152;
+  background: var(--slate);
+  box-shadow: none;
+  text-shadow: none;
+  font-weight: 500;
   padding: 10px 12px;
   border-radius: 0;
 }
 .results button:hover {
-  background: #39231e;
+  background: var(--stone);
 }
 .results button[aria-pressed='true'] {
   box-shadow: inset 4px 0 #e6bd76;
-  background: linear-gradient(90deg, #781922, #421a17);
+  background: #642535;
 }
 main {
-  justify-content: center;
-  gap: 14px;
-  padding: 0 2px;
+  justify-content: safe center;
+  gap: 10px;
+  padding: 4px;
 }
 main > * {
   flex-shrink: 0;
@@ -397,12 +388,12 @@ main > * {
 .controls input {
   text-align: center;
   font-size: 16px;
-  background: #100b09;
+  background: var(--abyss);
   color: #d5b998;
   user-select: text;
 }
 .params {
-  gap: 14px;
+  gap: 10px;
 }
 .params > h3 {
   padding-top: 14px;
@@ -412,12 +403,6 @@ output {
   float: right;
   color: #edc891;
   font-variant-numeric: tabular-nums;
-}
-input[type='range'] {
-  display: block;
-  margin: 6px 0 0;
-  padding: 0;
-  height: 20px;
 }
 .presets .row {
   margin-bottom: 7px;
@@ -430,9 +415,10 @@ input[type='range'] {
   text-align: left;
 }
 .license {
+  z-index: 2;
   position: absolute;
   inset: 0;
-  background: #17100d;
+  background: var(--abyss);
   padding: 36px;
   overflow: auto;
 }
@@ -441,5 +427,10 @@ pre {
   font: inherit;
   line-height: 1.45;
   user-select: text;
+}
+main :deep(.stage) {
+  box-shadow:
+    0 0 0 2px var(--bronze),
+    0 4px var(--ink);
 }
 </style>

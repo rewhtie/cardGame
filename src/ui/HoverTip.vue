@@ -17,14 +17,14 @@ withDefaults(
     /** 为 true 时强制隐藏提示（如右键菜单打开时） */
     suppress?: boolean
   }>(),
-  { lore: '', tag: '', hint: '', color: '#fbbf24', align: 'center' },
+  { extra: '', lore: '', tag: '', hint: '', color: '#fbbf24', align: 'center' },
 )
 </script>
 
 <template>
   <span class="tip-host" :class="{ 'is-left': align === 'left', 'is-off': suppress }">
     <slot />
-    <span class="tip" :style="{ '--tip-color': color }">
+    <span class="tip px-help" :style="{ '--tip-color': color }">
       <span class="tip-title">
         <span class="text-base"><Emoji :e="icon" /></span>
         <span>{{ name }}</span>
@@ -65,12 +65,6 @@ withDefaults(
   transition:
     opacity 0.08s,
     transform 0.08s;
-  background: linear-gradient(180deg, #1e2540, #12162a);
-  border: 1px solid var(--tip-color);
-  border-radius: 8px;
-  box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.6),
-    0 8px 20px rgba(0, 0, 0, 0.6);
 }
 .is-left .tip {
   left: 0;
@@ -91,7 +85,7 @@ withDefaults(
   left: 50%;
   width: 8px;
   height: 8px;
-  background: #1e2540;
+  background: #100f18;
   border-top: 1px solid var(--tip-color);
   border-left: 1px solid var(--tip-color);
   transform: translateX(-50%) rotate(45deg);
@@ -117,7 +111,6 @@ withDefaults(
   letter-spacing: 0.1em;
   color: #18100c;
   background: var(--tip-color);
-  border-radius: 999px;
 }
 .tip-text {
   display: block;
@@ -137,7 +130,6 @@ withDefaults(
   white-space: pre-line;
   background: rgba(251, 191, 36, 0.08);
   border-left: 2px solid var(--tip-color);
-  border-radius: 4px;
 }
 .tip-lore {
   display: block;

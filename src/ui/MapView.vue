@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PixelIcon from './pixel/PixelIcon.vue'
 import Emoji from '@/ui/Emoji.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useGodMode } from '@/composables/useGodMode'
@@ -34,12 +35,14 @@ const enemyGroups = ROLE_ORDER.map((role) => ({
   list: enemyCatalog.filter((e) => e.role === role).map((e) => e.def),
 })).filter((g) => g.list.length)
 const pickedEnemies = computed(() =>
-  pickedIds.value.map((id) => enemyCatalog.find((e) => e.def.id === id)?.def).filter((d): d is EnemyDef => !!d),
+  pickedIds.value
+    .map((id) => enemyCatalog.find((e) => e.def.id === id)?.def)
+    .filter((d): d is EnemyDef => !!d),
 )
 const queuedText = computed(() => props.run.cheatNextEnemies?.map((e) => e.name).join('、'))
 const eventPickOpen = ref(false)
-const queuedEventText = computed(() =>
-  props.run.content.events?.find((e) => e.id === props.run.cheatNextEventId)?.title,
+const queuedEventText = computed(
+  () => props.run.content.events?.find((e) => e.id === props.run.cheatNextEventId)?.title,
 )
 function applyEventPick(id?: string) {
   emit('cheatEvent', id)
@@ -61,8 +64,10 @@ const CENTER_X = (VIEW_W - LEGEND_W) / 2
 const COL_GAP = 100
 const CENTER_COL = 3
 const ROW_GAP = 120
-const PAD_Y = 110
-const NODE_R = 18
+// 顶端首领及当前位置标签需避开两行 HUD，底端保留只读预览的边距。
+const PAD_TOP = 174
+const PAD_BOTTOM = 110
+const NODE_R = 22
 const DRAG_THRESHOLD = 5
 /** 地图可视高度跟着画布走：手机横屏的画布会压到 600–720，滚动范围要按真实高度算 */
 const { designHeight } = useStageLayout()
@@ -70,17 +75,16 @@ const VIEW_H = designHeight
 /** 路标对话框宽度：图标 + 标题字数 */
 const bubbleW = (title: string) => 40 + title.length * 13
 
-const ICONS: Record<NodeType, string> = {
-  ancient: '🏺',
-  monster: '⚔️',
-  elite: '💀',
-  rest: '🔥',
-  shop: '🛒',
-  event: '❓',
-  treasure: '🎁',
-  boss: '👑',
-}
-
+const ICONS = {
+  ancient: 'ancient',
+  monster: 'sword',
+  elite: 'monster',
+  rest: 'fire',
+  shop: 'shop',
+  event: 'question',
+  treasure: 'chest',
+  boss: 'crown',
+} as const satisfies Record<NodeType, string>
 const LABELS: Record<NodeType, string> = {
   ancient: '先古',
   monster: '战斗',
@@ -114,13 +118,14 @@ const LEGEND_ORDER: NodeType[] = [
   'boss',
 ]
 
-const mapHeight = computed(() => props.run.map.boss.floor * ROW_GAP + PAD_Y * 2)
+const mapHeight = computed(() => props.run.map.boss.floor * ROW_GAP + PAD_TOP + PAD_BOTTOM)
 const maxScroll = computed(() => Math.max(0, mapHeight.value - VIEW_H.value))
 
 /** 向上滚动的距离（设计像素），0 表示显示地图顶部 */
 const scrollY = ref(0)
 const hovered = ref<NodeType | null>(null)
-const highlight = hovered
+const pinned = ref<NodeType | null>(null)
+const highlight = computed(() => hovered.value ?? pinned.value)
 const viewport = ref<HTMLElement | null>(null)
 
 function clamp(v: number) {
@@ -130,7 +135,7 @@ function clamp(v: number) {
 function pos(node: MapNode) {
   return {
     x: CENTER_X + (node.col - CENTER_COL) * COL_GAP,
-    y: mapHeight.value - PAD_Y - node.floor * ROW_GAP,
+    y: mapHeight.value - PAD_BOTTOM - node.floor * ROW_GAP,
   }
 }
 
@@ -145,7 +150,10 @@ const nodes = computed(() =>
     visited: visited.value.has(node.id),
     current: props.run.current === node.id,
     /** 路标揭示的事件 */
-    planned: node.type === 'event' ? props.run.content.events?.find((e) => e.id === props.run.eventPlan?.[node.id]) : undefined,
+    planned:
+      node.type === 'event'
+        ? props.run.content.events?.find((e) => e.id === props.run.eventPlan?.[node.id])
+        : undefined,
   })),
 )
 
@@ -168,6 +176,7 @@ const edges = computed(() =>
         y1: a.y,
         x2: b.x,
         y2: b.y,
+        next: props.run.current === from.id && reachable.value.has(id),
         walked: visited.value.has(from.id) && visited.value.has(id),
       }
     }),
@@ -203,6 +212,7 @@ function onPointerDown(e: PointerEvent) {
   lastY = startY = e.clientY
   window.addEventListener('pointermove', onPointerMove)
   window.addEventListener('pointerup', onPointerUp)
+  window.addEventListener('pointercancel', onPointerUp)
 }
 
 function onPointerMove(e: PointerEvent) {
@@ -216,6 +226,7 @@ function onPointerUp() {
   dragging = false
   window.removeEventListener('pointermove', onPointerMove)
   window.removeEventListener('pointerup', onPointerUp)
+  window.removeEventListener('pointercancel', onPointerUp)
 }
 
 function onWheel(e: WheelEvent) {
@@ -234,13 +245,10 @@ function onClick(id: string, canChoose: boolean) {
 <template>
   <div
     ref="viewport"
-    class="relative w-full h-full overflow-hidden theme-bg cursor-grab active:cursor-grabbing touch-none"
+    class="relative w-full h-full overflow-hidden pixel px-room route cursor-grab active:cursor-grabbing touch-none"
     @pointerdown="onPointerDown"
     @wheel.prevent="onWheel"
   >
-    <div class="absolute left-6 top-6 z-10 theme-text font-bold pointer-events-none">
-      第 {{ run.stage ?? 1 }} 阶段<span v-if="(run.stage ?? 1) > 1" class="ml-3 text-sm">敌人强化</span>
-    </div>
     <svg
       :viewBox="`0 0 ${VIEW_W} ${mapHeight}`"
       :width="VIEW_W"
@@ -255,62 +263,51 @@ function onClick(id: string, canChoose: boolean) {
         :y1="e.y1"
         :x2="e.x2"
         :y2="e.y2"
-        :stroke="e.walked ? '#fbbf24' : '#6b5a4c'"
-        :stroke-width="e.walked ? 4 : 2"
-        stroke-dasharray="6 6"
+        :stroke="e.walked ? '#bb874d' : e.next ? '#ffce72' : '#786076'"
+        :stroke-width="e.walked || e.next ? 5 : 3"
+        :stroke-dasharray="e.walked ? undefined : '7 7'"
+        shape-rendering="crispEdges"
       />
 
       <g
         v-for="n in nodes"
         :key="n.node.id"
         :transform="`translate(${n.x}, ${n.y})`"
-        class="cursor-pointer"
+        class="node"
+        :class="{
+          available: n.reachable,
+          here: n.current,
+          marked: n.planned && !n.visited,
+          match: highlight === n.node.type,
+          boss: n.node.type === 'boss',
+          selectable: !readonly && (n.reachable || godMode),
+        }"
+        :style="{ '--type': COLORS[n.node.type] }"
         :opacity="
-          highlight ? (n.node.type === highlight ? 1 : 0.25) : n.visited && !n.current ? 0.4 : 1
+          highlight ? (n.node.type === highlight ? 1 : 0.23) : n.visited && !n.current ? 0.5 : 1
         "
+        :role="!readonly && (n.reachable || godMode) ? 'button' : 'img'"
+        :aria-label="`${LABELS[n.node.type]}${n.current ? '，当前位置' : n.reachable ? '，可前往' : ''}`"
+        :tabindex="!readonly && n.reachable ? 0 : undefined"
+        @keydown.enter.prevent="!readonly && n.reachable && emit('choose', n.node.id, false)"
+        @keydown.space.prevent="!readonly && n.reachable && emit('choose', n.node.id, false)"
         @click="onClick(n.node.id, n.reachable)"
       >
-        <circle
-          v-if="highlight && n.node.type === highlight"
-          :r="NODE_R + 14"
-          :fill="COLORS[n.node.type]"
-          fill-opacity="0.25"
-          :stroke="COLORS[n.node.type]"
-          stroke-width="3"
-          class="animate-pulse"
-        />
-        <circle v-if="n.reachable" :r="NODE_R + 8" fill="none" stroke="#fbbf24" stroke-width="2" />
-        <circle v-if="n.current" :r="NODE_R + 6" fill="none" stroke="#38bdf8" stroke-width="3" />
-        <circle
-          :r="n.node.type === 'boss' ? NODE_R + 10 : NODE_R"
-          :fill="n.reachable ? '#92400e' : '#2d221c'"
-          :stroke="n.reachable ? '#fbbf24' : COLORS[n.node.type]"
-          stroke-width="2"
-        />
-        <foreignObject
-          :x="-NODE_R - 10"
-          :y="-NODE_R - 10"
-          :width="(NODE_R + 10) * 2"
-          :height="(NODE_R + 10) * 2"
-          pointer-events="none"
-        >
-          <div
-            class="w-full h-full flex items-center justify-center leading-none"
-            :style="{ fontSize: `${n.node.type === 'boss' ? 28 : 18}px` }"
-          >
-            <Emoji :e="ICONS[n.node.type]" />
+        <title>{{ n.planned ? `路标：${n.planned.title}` : LABELS[n.node.type] }}</title>
+        <rect x="-36" y="-36" width="72" height="72" fill="transparent" />
+        <foreignObject x="-40" y="-40" width="80" height="80" pointer-events="none">
+          <div class="tile-container">
+            <div class="tile" :style="{ '--size': `${NODE_R * 2}px` }">
+              <PixelIcon :name="ICONS[n.node.type]" />
+            </div>
           </div>
         </foreignObject>
-        <circle
-          v-if="n.planned && !n.visited"
-          :r="NODE_R + 12"
-          fill="none"
-          stroke="#c084fc"
-          stroke-width="2.5"
-          stroke-dasharray="5 4"
-          class="planned-ring"
-        />
-        <title v-if="n.planned">路标：{{ n.planned.title }}</title>
+        <g v-if="n.current" pointer-events="none">
+          <path d="M-9 -46h18v5H5v4H2v4h-4v-4h-3v-4h-4z" fill="#83e7fa" />
+          <text y="-51" text-anchor="middle" fill="#a4f0ff" font-weight="bold" font-size="15">
+            当前位置
+          </text>
+        </g>
       </g>
 
       <!-- 路标揭示的事件：对话框指向 ? 节点 -->
@@ -321,19 +318,12 @@ function onClick(id: string, canChoose: boolean) {
         :opacity="highlight && highlight !== 'event' ? 0.25 : 1"
         pointer-events="none"
       >
-        <path
-          d="M21 -21 L34 -36 L48 -36 Z"
-          fill="#2a1840"
-          stroke="#c084fc"
-          stroke-width="2"
-          stroke-linejoin="round"
-        />
+        <path d="M21 -21 L34 -36 L48 -36 Z" fill="#2a1840" stroke="#c084fc" stroke-width="2" />
         <rect
           x="26"
           y="-66"
           :width="bubbleW(n.planned!.title)"
           height="30"
-          rx="8"
           fill="#2a1840"
           stroke="#c084fc"
           stroke-width="2"
@@ -354,28 +344,27 @@ function onClick(id: string, canChoose: boolean) {
       :style="{ width: `${LEGEND_W - 24}px` }"
       @pointerdown.stop
     >
-      <div class="legend text-slate-100">
-        <header class="legend-head">
-          <span class="legend-line" />
-          <span class="legend-title">图例</span>
-          <span class="legend-line" />
-        </header>
+      <div class="legend px-panel">
+        <header class="px-heading">第 {{ run.stage ?? 1 }} 阶段</header>
+        <div v-if="(run.stage ?? 1) > 1" class="warning">敌人强化</div>
         <div class="flex flex-col gap-1">
           <button
             v-for="t in LEGEND_ORDER"
             :key="t"
             class="legend-item"
-            :class="highlight === t ? 'is-on' : ''"
+            :class="{ active: highlight === t }"
+            :aria-pressed="pinned === t"
             :style="{ '--c': COLORS[t] }"
-            @mouseenter="hovered = t"
-            @mouseleave="hovered = null"
+            @pointerenter="hovered = $event.pointerType === 'mouse' ? t : null"
+            @click="pinned = pinned === t ? null : t"
+            @pointerleave="hovered = null"
           >
-            <span class="legend-icon"><Emoji :e="ICONS[t]" /></span>
+            <span class="legend-icon"><PixelIcon :name="ICONS[t]" /></span>
             <span class="legend-label">{{ LABELS[t] }}</span>
-            <span class="legend-count">{{ counts[t] }}</span>
+            <span class="px-badge">{{ counts[t] }}</span>
           </button>
         </div>
-        <p class="legend-tip">悬停可高亮对应房间</p>
+        <p class="legend-tip">点击图例锁定高亮</p>
       </div>
     </div>
 
@@ -441,8 +430,18 @@ function onClick(id: string, canChoose: boolean) {
           >
             设为下场敌人
           </button>
-          <button class="px-2 py-1 rounded border border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700" @click="pickedIds = []">清空选择</button>
-          <button class="px-2 py-1 rounded border border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700" @click="clearEnemyPick">取消指定</button>
+          <button
+            class="px-2 py-1 rounded border border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700"
+            @click="pickedIds = []"
+          >
+            清空选择
+          </button>
+          <button
+            class="px-2 py-1 rounded border border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700"
+            @click="clearEnemyPick"
+          >
+            取消指定
+          </button>
         </div>
         <p class="mt-1.5 text-xs text-slate-400">只影响下一场战斗，种子不变；打完恢复默认。</p>
       </div>
@@ -471,114 +470,133 @@ function onClick(id: string, canChoose: boolean) {
             {{ event.title }}
           </button>
         </div>
-        <button class="mt-2 px-2 py-1 rounded border border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700" @click="applyEventPick()">
+        <button
+          class="mt-2 px-2 py-1 rounded border border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700"
+          @click="applyEventPick()"
+        >
           取消指定
         </button>
-        <p class="mt-1.5 text-xs text-slate-400">点击事件即可指定；只影响下一个问号房，进入后恢复随机。</p>
+        <p class="mt-1.5 text-xs text-slate-400">
+          点击事件即可指定；只影响下一个问号房，进入后恢复随机。
+        </p>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-/* 图例：与弹框同源的金属外框 + 深色底 */
-.legend {
-  padding: 0.7rem 0.6rem 0.6rem;
-  border-radius: 12px;
-  background:
-    radial-gradient(ellipse 80% 30% at 50% 0%, rgba(99, 102, 241, 0.18), transparent 70%),
-    linear-gradient(180deg, rgba(19, 26, 51, 0.94), rgba(13, 18, 36, 0.94));
-  border: 2px solid #b45309;
+.route {
+  background-image: linear-gradient(#100f18ad, #100f18ad), url('../assets/vault.png');
+}
+.node {
+  outline: none;
+}
+.selectable {
+  cursor: pointer;
+}
+.tile-container {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+.tile {
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  border: 3px solid var(--type);
+  background: #201c2b;
   box-shadow:
-    inset 0 0 0 1px rgba(0, 0, 0, 0.7),
-    inset 0 0 0 3px rgba(251, 191, 36, 0.14),
-    0 6px 20px rgba(0, 0, 0, 0.6);
+    inset 0 0 0 3px #100e1a,
+    0 0 0 4px #100e1a,
+    0 6px #08070f;
+  font-size: 18px;
 }
-.legend-head {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.55rem;
+.tile svg,
+.legend-icon svg {
+  color: var(--type);
 }
-.legend-title {
-  font-size: 1.15rem;
-  font-weight: 800;
-  letter-spacing: 0.3em;
-  text-indent: 0.3em;
-  color: #fde68a;
-  text-shadow: 0 0 10px rgba(251, 191, 36, 0.35);
+.boss .tile {
+  width: 58px;
+  height: 58px;
+  font-size: 26px;
+  background: #401d30;
 }
-.legend-line {
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(251, 191, 36, 0.7), transparent);
+.available .tile {
+  background: #673629;
+  border-color: var(--gold);
+  outline: 3px solid var(--gold);
+  outline-offset: 4px;
+}
+.available .tile svg {
+  color: var(--gold);
+}
+.marked .tile {
+  outline: 3px dashed #d5a2ff;
+  outline-offset: 6px;
+}
+.here .tile {
+  background: #153346;
+  border-color: #83e7fa;
+  outline: 3px solid #83e7fa;
+  outline-offset: 4px;
+}
+.match .tile,
+.selectable:is(:hover, :focus-visible) .tile {
+  background: #583332;
+  outline: 4px solid #ffe69c;
+  outline-offset: 5px;
+}
+.legend {
+  padding: 14px;
+}
+header {
+  font-size: 19px;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.warning {
+  text-align: center;
+  color: #ff927b;
+  font-size: 14px;
+  margin-bottom: 6px;
 }
 .legend-item {
   display: flex;
+  gap: 8px;
   align-items: center;
-  gap: 0.6rem;
-  width: 100%;
-  padding: 0.25rem 0.5rem 0.25rem 0.3rem;
-  text-align: left;
-  cursor: default;
-  color: #f8fafc;
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  transition:
-    background 0.15s,
-    border-color 0.15s,
-    transform 0.15s;
+  color: var(--paper);
+  padding: 3px;
+  border: 2px solid transparent;
+  font: inherit;
+  cursor: pointer;
+  --type: var(--c);
 }
-.legend-item:hover,
-.legend-item.is-on {
-  background: color-mix(in srgb, var(--c) 18%, transparent);
-  border-color: color-mix(in srgb, var(--c) 70%, transparent);
-  transform: translateX(-2px);
+.legend-item.active {
+  background: var(--stone);
+  border-color: var(--c);
+}
+.legend-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  background: var(--abyss);
+  border: 2px solid var(--c);
+  font-size: 13px;
 }
 .legend-label {
   flex: 1;
-  font-size: 1.05rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  color: #fef3c7;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
-}
-.legend-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  font-size: 1.05rem;
-  background: radial-gradient(circle at 50% 35%, #2a3350, #0f172a 85%);
-  border: 2px solid var(--c);
-  border-radius: 50%;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--c) 40%, transparent);
-}
-.legend-count {
-  min-width: 1.4rem;
-  padding: 0 0.35rem;
-  text-align: center;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: #f1f5f9;
-  background: rgba(0, 0, 0, 0.4);
-  border-radius: 999px;
+  font-weight: bold;
+  text-align: left;
 }
 .legend-tip {
-  margin: 0.55rem 0 0;
+  margin: 12px 0 0;
+  font-size: 14px;
   text-align: center;
-  font-size: 0.8rem;
-  color: #b09c86;
-}
-.planned-ring {
-  animation: planned-spin 6s linear infinite;
-}
-@keyframes planned-spin {
-  to {
-    stroke-dashoffset: -54;
-  }
+  color: var(--muted);
 }
 .planned-bubble {
   display: flex;

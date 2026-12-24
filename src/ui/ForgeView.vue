@@ -23,10 +23,8 @@ const items = computed(() =>
 </script>
 
 <template>
-  <div
-    class="absolute inset-0 z-[55] flex items-center justify-center p-8 theme-bg text-slate-100"
-  >
-    <CardPanel hint="左键选择一张牌升级，右键查看升级前后的对比。" closable @close="$emit('back')">
+  <div class="absolute inset-0 z-[55] flex items-center justify-center p-8 pixel px-room">
+    <CardPanel hint="点击卡牌锻造，右键或长按查看对比。" closable @close="$emit('back')">
       <template #title><AnvilIcon class="w-9 h-9" />锻造</template>
       <div class="flex flex-wrap justify-center gap-4">
         <UpgradableCard

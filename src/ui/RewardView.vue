@@ -36,7 +36,7 @@ function describe(r: Reward) {
         text: relics[r.id]?.text ?? '',
       }
     case 'cards':
-      return { icon: '🃏', title: '添加一张卡牌到牌组', text: '从 3 张中选 1 张' }
+      return { icon: '🃏', title: '添加一张卡牌到牌组', text: `从 ${r.choices.length} 张中选 1 张` }
     case 'upgrade':
       return {
         icon: relics[r.id]?.icon ?? '🗡️',
@@ -83,8 +83,8 @@ const choiceCards = computed(() => resolveCards(cards, pickingReward.value?.choi
 
 <template>
   <div
-    class="flex flex-col items-center justify-center gap-6 theme-bg text-slate-100"
-    :class="pickingReward ? 'absolute inset-0 z-[55]' : 'w-full h-full'"
+    class="flex flex-col items-center justify-center pixel px-room reward-scene"
+    :class="pickingReward ? 'absolute inset-0 z-[55]' : 'below-hud'"
   >
     <CardPanel v-if="pickingReward" title="选择一张卡牌" closable @close="picking = null">
       <div class="flex justify-center gap-6">
@@ -92,25 +92,21 @@ const choiceCards = computed(() => resolveCards(cards, pickingReward.value?.choi
           v-for="(id, i) in pickingReward.choices"
           :key="id"
           :card="choiceCards[id]!"
-          :upgraded="
-            !isForgeable(cards, id)
-              ? undefined
-              : upgradeCard(choiceCards[id]!)
-          "
+          :upgraded="!isForgeable(cards, id) ? undefined : upgradeCard(choiceCards[id]!)"
           @click="choose(i)"
         />
       </div>
     </CardPanel>
 
-    <CardPanel v-else class="w-[32rem]" title="战斗胜利">
+    <CardPanel v-else class="w-[38rem]" title="战斗胜利">
       <div class="reward-list flex flex-col gap-3">
         <button
           v-for="(r, i) in run.rewards"
           :key="i"
-          class="reward"
+          class="reward px-button"
           @click="onClaim(i, r)"
         >
-          <span class="icon"><Emoji :e="describe(r).icon" /></span>
+          <span class="icon px-frame"><Emoji :e="describe(r).icon" /></span>
           <span class="flex-1">
             <span class="name">{{ describe(r).title }}</span>
             <span class="desc">{{ describe(r).text }}</span>
@@ -119,72 +115,48 @@ const choiceCards = computed(() => resolveCards(cards, pickingReward.value?.choi
         </button>
       </div>
       <template #footer>
-        <button class="btn-primary" @click="emit('finish')">继续</button>
+        <span class="px-badge">待领取 {{ run.rewards.length }}</span
+        ><button class="px-button primary" @click="emit('finish')">继续</button>
       </template>
     </CardPanel>
   </div>
 </template>
 
 <style scoped>
-/* 奖励条目：深色底 + 金色描边，悬停发光 */
-/* 默认三个奖励位：每项固定高度，列表至少撑满三项，领走一项后面板不缩 */
-.reward-list {
-  min-height: 16.5rem; /* 3 × 5rem + 2 × 0.75rem 间距 */
+.reward-scene {
+  padding: 26px;
+  font-size: 18px;
+}
+.below-hud {
+  padding-top: 110px;
 }
 .reward {
-  flex: none;
-  height: 5rem;
   display: flex;
   align-items: center;
-  gap: 1rem;
-  width: 100%;
-  padding: 0.7rem 1rem;
   text-align: left;
-  color: #e2e8f0;
-  cursor: pointer;
-  background: linear-gradient(90deg, rgba(51, 65, 85, 0.75), rgba(30, 41, 59, 0.75));
-  border: 1px solid #334155;
-  border-radius: 10px;
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s,
-    transform 0.15s;
-}
-.reward:hover:not(:disabled) {
-  border-color: #f59e0b;
-  box-shadow: 0 0 16px rgba(245, 158, 11, 0.35);
-  transform: translateY(-1px);
-}
-.reward:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+  gap: 18px;
+  padding: 10px 14px;
 }
 .icon {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 3rem;
-  height: 3rem;
-  font-size: 1.7rem;
-  background: radial-gradient(circle at 50% 35%, #334155, #0f172a 85%);
-  border: 2px solid rgba(252, 211, 77, 0.6);
-  border-radius: 50%;
+  width: 54px;
+  height: 54px;
+  font-size: 30px;
 }
 .name {
+  color: var(--gold);
   display: block;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: #fef3c7;
+  font-size: 19px;
 }
 .desc {
-  display: block;
-  margin-top: 0.15rem;
-  font-size: 0.8rem;
-  color: #94a3b8;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
 }
 .chev {
-  font-size: 1.5rem;
-  color: #d97706;
+  color: var(--gold);
+  font-size: 26px;
+}
+.primary {
+  min-width: 140px;
 }
 </style>
